@@ -127,11 +127,12 @@ class Model_Predictions(Base):
             f"Model_Predictions(prediction_id={self.prediction_id}, input_id={self.input_id}, log_timestamp={self.log_timestamp}, model_type={self.model_type}, pred_tmax={self.pred_tmax}, pred_tmin={self.pred_tmin})"
         )
 
-if __name__ == "__main__":
-    load_dotenv()
-    DATABASE_URL = os.environ["DATABASE_URL"]
-    print(repr(DATABASE_URL))
-    engine = create_engine(DATABASE_URL, echo=True)
-    print(engine.url)
-    Base.metadata.create_all(engine)
-    # Base.metadata.drop_all(engine)
+# Testing out SQLAlchemy
+class LinearTable(Base):
+    __tablename__ = "linear_table"
+    input_id:Mapped[int] = mapped_column(primary_key=True)
+    x:Mapped[float]
+    y:Mapped[float]
+
+    def __repr__(self):
+        return f"LinearTable(input_id={self.input_id}, x={self.x}, y={self.y})"

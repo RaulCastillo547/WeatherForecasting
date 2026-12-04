@@ -29,13 +29,13 @@ model_predictions
 - pred_tmin [float]
 """
 
-
 from typing import List
 from typing import Optional
-from sqlalchemy import Date, DateTime, ForeignKey
-from sqlalchemy import create_engine
+from sqlalchemy import Date, DateTime, ForeignKey, Enum as SQLEnum, UniqueConstraint
 from sqlalchemy.orm import DeclarativeBase
 from sqlalchemy.orm import Mapped
+from sqlalchemy import create_engine
+from sqlalchemy import func
 from sqlalchemy.orm import mapped_column
 from sqlalchemy.orm import relationship
 
@@ -53,7 +53,7 @@ class NOAA_Inputs(Base):
 
     input_id:Mapped[int] = mapped_column(primary_key=True)
     date:Mapped[date] = mapped_column(Date(), unique=True)
-    log_timestamp:Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    log_timestamp:Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.timezone("UTC", func.now()))
 
     tmax_lag1:Mapped[float]
     tmin_lag1:Mapped[float]
@@ -85,6 +85,8 @@ class NOAA_Inputs(Base):
     dp_num_lag6:Mapped[int]
     flags_lag6:Mapped[str]
 
+    model_predictions:Mapped[List["Model_Predictions"]] = relationship(back_populates="input_data", cascade="all, delete-orphan", passive_deletes=True)
+
     def __repr__(self):
         return (
             f"NOAA_Inputs(input_id={self.input_id}, date={self.date}, log_timestamp={self.log_timestamp}"
@@ -102,7 +104,7 @@ class Actual_Weather(Base):
 
     actual_weather_id:Mapped[int] = mapped_column(primary_key=True)
     date:Mapped[date] = mapped_column(Date(), unique=True)
-    log_timestamp:Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    log_timestamp:Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.timezone("UTC", func.now()))
     tmax:Mapped[float]
     tmin:Mapped[float]
 
@@ -112,27 +114,45 @@ class Actual_Weather(Base):
         )
 
 # Model Prediction Databases
+class Model_Types(Enum):
+    PERSISTENCE = "persistence"
+    CLIMATOLOGICAL = "climatological"
+    LINEAR = "linear"
+    XGBOOST = "xgboost"
+    LSTM = "lstm"
+
 class Model_Predictions(Base):
     __tablename__ = "model_predictions"
+    __table_args__ = (
+        UniqueConstraint(
+            "input_id",
+            "model_type",
+            name="unique_input_model_pair"
+        ),
+    )
 
     prediction_id:Mapped[int] = mapped_column(primary_key=True)
-    input_id:Mapped[int] = mapped_column(ForeignKey("noaa_inputs.input_id"))
-    log_timestamp:Mapped[datetime] = mapped_column(DateTime(timezone=True))
-    model_type:Mapped[str]
+    model_type:Mapped[Model_Types] = mapped_column(
+        SQLEnum(Model_Types, values_callable=lambda obj: [e.value for e in obj])
+    )
+    input_id:Mapped[int] = mapped_column(ForeignKey("noaa_inputs.input_id", ondelete="CASCADE"))
+    log_timestamp:Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.timezone("UTC", func.now()))
     pred_tmax:Mapped[float]
     pred_tmin:Mapped[float]
+
+    input_data:Mapped["NOAA_Inputs"] = relationship(back_populates="model_predictions")
 
     def __repr__(self):
         return (
             f"Model_Predictions(prediction_id={self.prediction_id}, input_id={self.input_id}, log_timestamp={self.log_timestamp}, model_type={self.model_type}, pred_tmax={self.pred_tmax}, pred_tmin={self.pred_tmin})"
         )
+    
+# Testing out SQLAlchemy with this dummy table
+# class LinearTable(Base):
+#     __tablename__ = "linear_table"
+#     input_id:Mapped[int] = mapped_column(primary_key=True)
+#     x:Mapped[float]
+#     y:Mapped[float]
 
-# Testing out SQLAlchemy
-class LinearTable(Base):
-    __tablename__ = "linear_table"
-    input_id:Mapped[int] = mapped_column(primary_key=True)
-    x:Mapped[float]
-    y:Mapped[float]
-
-    def __repr__(self):
-        return f"LinearTable(input_id={self.input_id}, x={self.x}, y={self.y})"
+#     def __repr__(self):
+#         return f"LinearTable(input_id={self.input_id}, x={self.x}, y={self.y})"

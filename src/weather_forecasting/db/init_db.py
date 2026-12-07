@@ -1,5 +1,5 @@
 from .session import engine, SessionLocal
-from .database_models import Base, NOAA_Inputs, Actual_Weather, Model_Types, Model_Predictions
+from .database_models import Base
 from sqlalchemy import select, update, delete, insert
 
 def init_db():
@@ -36,6 +36,3 @@ def reset_db():
 #         session.flush()
 #         session.commit()
 #         print(rows.mappings().all())
-
-if __name__ == "__main__":
-    init_db()

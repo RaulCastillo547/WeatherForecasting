@@ -140,6 +140,7 @@ dependencies = [
 training = "weather_forecasting.model_training:main"
 init_db = "weather_forecasting.db.init_db:init_db"
 reset_db = "weather_forecasting.db.init_db:reset_db"
+run_pipeline = "weather_forecasting.etl.pipeline:run_entire_pipeline"
 
 [build-system]
 requires = ["uv_build>=0.13.9,<0.14.0"]

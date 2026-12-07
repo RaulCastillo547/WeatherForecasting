@@ -1,0 +1,47 @@
+name: ETL Pipeline
+on: 
+    schedule:
+        - cron: "0 9 * * *"
+
+    workflow_dispatch:
+        inputs:
+            log_status:
+                description: Sets Logger's Level; Use NOTSET, DEBUG, INFO, WARNING, or ERROR
+                default: "INFO"
+                type: choice
+                options:
+                    - NOTSET
+                    - DEBUG
+                    - INFO
+                    - WARNING
+                    - ERROR
+
+jobs:
+    etl_pipeline:
+        runs-on: ubuntu-latest
+        env:
+            DATABASE_URL: ${{ secrets.DATABASE_URL }}
+            LOG_LEVEL: ${{ github.event.inputs.log_status }}
+        steps:
+            # Checkout Current Repo to Action
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+            # Load uv and requirements.txt File
+            - name: Setup Python
+              uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+              with:
+                python-version-file: "pyproject.toml"
+            
+            - name: Download uv
+              uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
+              with:
+                version: latest-known
+                require-checksums: true
+                enable-cache: true
+
+            - name: Install the project
+              run: uv sync --locked
+            
+            # Run ETL Script
+            - name: Run ETL Script
+              run: uv run run_pipeline

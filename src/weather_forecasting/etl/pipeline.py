@@ -29,12 +29,29 @@ import os
 import sys
 import time
 
+LOG_LEVEL = os.environ.get('LOG_LEVEL', 'INFO')
+match (LOG_LEVEL):
+    case 'Critical':
+        level = logging.CRITICAL
+    case 'ERROR':
+        level = logging.ERROR
+    case 'WARNING':
+        level = logging.WARNING
+    case 'INFO':
+        level = logging.INFO
+    case 'DEBUG':
+        level = logging.DEBUG
+    case 'NOTSET':
+        level = logging.NOTSET
+    case _:
+        raise EnvironmentError("Improper LOG_LEVEL Set; Use NOTSET, DEBUG, INFO, WARNING, or ERROR")
+
 logger = logging.getLogger(__name__)
 logging.basicConfig(
     format="{asctime} | {levelname} | {message}",
     style="{",
     datefmt="%Y-%m-%d %H:%M",
-    level=logging.DEBUG,
+    level=level,
 )
 
 ETL_RUN_DATETIME = datetime.now(ZoneInfo('America/New_York'))

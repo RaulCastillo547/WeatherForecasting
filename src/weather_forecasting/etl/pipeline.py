@@ -45,27 +45,27 @@ def extract_from_api(url):
         delay_time = 0.5*(4**(i))
         
         try:
-            logger.info("Gather from API")
+            logger.info("(extract_from_api) Gather from API")
             curr_weather_gov_response = requests.get(
                 url, timeout=30
             )
             curr_weather_gov_response.raise_for_status()
             break
         except requests.exceptions.HTTPError as e:
-            logger.error(f'HTTP Error: {e.args[0]}')
+            logger.error(f'(extract_from_api) HTTP Error: {e.args[0]}')
         except requests.exceptions.Timeout as e:
-            logger.error("Timeout Error (Request Took Too Long)")
+            logger.error("(extract_from_api) Timeout Error (Request Took Too Long)")
         except requests.exceptions.ConnectionError as e:
-            logger.error("Connection Error")
+            logger.error("(extract_from_api) Connection Error")
         except requests.exceptions.RequestException as e:
-            logger.error("Exception Request Error")
+            logger.error("(extract_from_api) Exception Request Error")
 
-        logger.error(f"Wait {delay_time}s")
+        logger.error(f"(extract_from_api) Wait {delay_time}s")
         time.sleep(delay_time)
-        logger.error(f"Trying Again...")
+        logger.error(f"(extract_from_api) Trying Again...")
 
     else:
-        sys.exit("Could Not Connect to weather.gov API")
+        sys.exit("(extract_from_api) Could Not Connect to weather.gov API")
 
     return curr_weather_gov_response
 
@@ -86,13 +86,13 @@ def extract_weather():
                 retrieved_row.date_est_lag6: {"TMAX": retrieved_row.tmax_lag6, "TMIN": retrieved_row.tmin_lag6, "day_count": retrieved_row.day_count_lag6, "night_count": retrieved_row.night_count_lag6}
             }
             output_df = pd.DataFrame(recent_values)
-            logger.info(f"TMAX/TMIN For Last 6 Days:\n{output_df}")
-            logger.info(f"Data Retrieved From Logged Data: {retrieved_row.input_id}")
+            logger.info(f"(extract_weather) TMAX/TMIN For Last 6 Days:\n{output_df}")
+            logger.info(f"(extract_weather) Data Retrieved From Logged Data: {retrieved_row.input_id}")
             return output_df, retrieved_row.input_id
 
     except SQLAlchemyError as e:
-        logger.error(e)
-        sys.exit("Misc. Database Error")
+        logger.error(f"(extract_weather) {e}")
+        sys.exit("(extract_weather) Misc. Database Error")
     
     # Get Current Day Timestamps
     start_date = (ETL_RUN_DATETIME - timedelta(days=6)).replace(hour=0, minute=0, second=0, microsecond=0)
@@ -103,12 +103,12 @@ def extract_weather():
 
     START_URL = f'https://api.weather.gov/stations/KTPA/observations?start={start_timestamp}&end={end_timestamp}'
 
-    logger.info(f"Current Datetime: {ETL_RUN_DATETIME}")
-    logger.info(f"Starting Date: {start_date}")
-    logger.debug(f"Starting Timestamp: {start_timestamp}")
-    logger.info(f"Ending Date: {end_date}")
-    logger.debug(f"Ending Timestamp: {end_timestamp}")
-    logger.debug(f"Initial URL: {START_URL}")
+    logger.info(f"(extract_weather) Current Datetime: {ETL_RUN_DATETIME}")
+    logger.info(f"(extract_weather) Starting Date: {start_date}")
+    logger.debug(f"(extract_weather) Starting Timestamp: {start_timestamp}")
+    logger.info(f"(extract_weather) Ending Date: {end_date}")
+    logger.debug(f"(extract_weather) Ending Timestamp: {end_timestamp}")
+    logger.debug(f"(extract_weather) Initial URL: {START_URL}")
 
     # Collect Temperature Data
     # Potential Errors: Retrieval Failure (Add exponential backoff)
@@ -124,7 +124,7 @@ def extract_weather():
             if (data['properties']['temperature']['value'] is not None):
                 all_weather_gov_data.append(            
                     {
-                        'est_timestamp': est_datetime.isoformat(),
+                        'est_timestamp': est_datetime,
                         'temperature_farenheit': data['properties']['temperature']['value']*9/5 + 32 if data['properties']['temperature']['value'] is not None else None,
                     }
                 )
@@ -142,28 +142,28 @@ def extract_weather():
     date_lag6 = (ETL_RUN_DATETIME.date() - timedelta(days=6))
 
     recent_values = {
-        date_lag1.isoformat(): {"TMAX": None, "TMIN": None, "day_count": 0, "night_count": 0},
-        date_lag2.isoformat(): {"TMAX": None, "TMIN": None, "day_count": 0, "night_count": 0},
-        date_lag3.isoformat(): {"TMAX": None, "TMIN": None, "day_count": 0, "night_count": 0},
-        date_lag4.isoformat(): {"TMAX": None, "TMIN": None, "day_count": 0, "night_count": 0},
-        date_lag5.isoformat(): {"TMAX": None, "TMIN": None, "day_count": 0, "night_count": 0},
-        date_lag6.isoformat(): {"TMAX": None, "TMIN": None, "day_count": 0, "night_count": 0}
+        date_lag1: {"TMAX": None, "TMIN": None, "day_count": 0, "night_count": 0},
+        date_lag2: {"TMAX": None, "TMIN": None, "day_count": 0, "night_count": 0},
+        date_lag3: {"TMAX": None, "TMIN": None, "day_count": 0, "night_count": 0},
+        date_lag4: {"TMAX": None, "TMIN": None, "day_count": 0, "night_count": 0},
+        date_lag5: {"TMAX": None, "TMIN": None, "day_count": 0, "night_count": 0},
+        date_lag6: {"TMAX": None, "TMIN": None, "day_count": 0, "night_count": 0}
     }
 
     for datapoint in all_weather_gov_data:
-        est_datetime = datetime.fromisoformat(datapoint["est_timestamp"]) 
+        est_datetime = datapoint["est_timestamp"]
         est_date = est_datetime.date()
         if ((ETL_RUN_DATETIME.date() - timedelta(days=6)) <= est_date and est_date <= (ETL_RUN_DATETIME.date() - timedelta(days=1))):
-            recent_values[est_date.isoformat()]["TMAX"] = max(datapoint["temperature_farenheit"], recent_values[est_date.isoformat()]["TMAX"]) if recent_values[est_date.isoformat()]["TMAX"] is not None else datapoint["temperature_farenheit"]
-            recent_values[est_date.isoformat()]["TMIN"] = min(datapoint["temperature_farenheit"], recent_values[est_date.isoformat()]["TMIN"]) if recent_values[est_date.isoformat()]["TMIN"] is not None else datapoint["temperature_farenheit"]
+            recent_values[est_date]["TMAX"] = max(datapoint["temperature_farenheit"], recent_values[est_date]["TMAX"]) if recent_values[est_date]["TMAX"] is not None else datapoint["temperature_farenheit"]
+            recent_values[est_date]["TMIN"] = min(datapoint["temperature_farenheit"], recent_values[est_date]["TMIN"]) if recent_values[est_date]["TMIN"] is not None else datapoint["temperature_farenheit"]
             
             if (6 <= est_datetime.hour and est_datetime.hour <= 18):
-                recent_values[est_date.isoformat()]["day_count"] += 1
+                recent_values[est_date]["day_count"] += 1
             else:
-                recent_values[est_date.isoformat()]["night_count"] += 1
+                recent_values[est_date]["night_count"] += 1
 
     output_df = pd.DataFrame(recent_values)
-    logger.info(f"TMAX/TMIN For Last 6 Days:\n{output_df}")
+    logger.info(f"(extract_weather) TMAX/TMIN For Last 6 Days:\n{output_df}")
 
     # Load Data into Supabase if not present
     with SessionLocal() as session:
@@ -174,55 +174,55 @@ def extract_weather():
                     "date_est": curr_date,
 
                     "date_est_lag1": date_lag1,
-                    "tmax_lag1": recent_values[date_lag1.isoformat()]["TMAX"],
-                    "tmin_lag1": recent_values[date_lag1.isoformat()]["TMIN"],
-                    "day_count_lag1": recent_values[date_lag1.isoformat()]["day_count"],
-                    "night_count_lag1": recent_values[date_lag1.isoformat()]["night_count"],
+                    "tmax_lag1": recent_values[date_lag1]["TMAX"],
+                    "tmin_lag1": recent_values[date_lag1]["TMIN"],
+                    "day_count_lag1": recent_values[date_lag1]["day_count"],
+                    "night_count_lag1": recent_values[date_lag1]["night_count"],
 
                     "date_est_lag2": date_lag2,
-                    "tmax_lag2": recent_values[date_lag2.isoformat()]["TMAX"],
-                    "tmin_lag2": recent_values[date_lag2.isoformat()]["TMIN"],
-                    "day_count_lag2": recent_values[date_lag2.isoformat()]["day_count"],
-                    "night_count_lag2": recent_values[date_lag2.isoformat()]["night_count"],
+                    "tmax_lag2": recent_values[date_lag2]["TMAX"],
+                    "tmin_lag2": recent_values[date_lag2]["TMIN"],
+                    "day_count_lag2": recent_values[date_lag2]["day_count"],
+                    "night_count_lag2": recent_values[date_lag2]["night_count"],
 
                     "date_est_lag3": date_lag3,
-                    "tmax_lag3": recent_values[date_lag3.isoformat()]["TMAX"],
-                    "tmin_lag3": recent_values[date_lag3.isoformat()]["TMIN"],
-                    "day_count_lag3": recent_values[date_lag3.isoformat()]["day_count"],
-                    "night_count_lag3": recent_values[date_lag3.isoformat()]["night_count"],
+                    "tmax_lag3": recent_values[date_lag3]["TMAX"],
+                    "tmin_lag3": recent_values[date_lag3]["TMIN"],
+                    "day_count_lag3": recent_values[date_lag3]["day_count"],
+                    "night_count_lag3": recent_values[date_lag3]["night_count"],
 
                     "date_est_lag4": date_lag4,
-                    "tmax_lag4": recent_values[date_lag4.isoformat()]["TMAX"],
-                    "tmin_lag4": recent_values[date_lag4.isoformat()]["TMIN"],
-                    "day_count_lag4": recent_values[date_lag4.isoformat()]["day_count"],
-                    "night_count_lag4": recent_values[date_lag4.isoformat()]["night_count"],
+                    "tmax_lag4": recent_values[date_lag4]["TMAX"],
+                    "tmin_lag4": recent_values[date_lag4]["TMIN"],
+                    "day_count_lag4": recent_values[date_lag4]["day_count"],
+                    "night_count_lag4": recent_values[date_lag4]["night_count"],
 
                     "date_est_lag5": date_lag5,
-                    "tmax_lag5": recent_values[date_lag5.isoformat()]["TMAX"],
-                    "tmin_lag5": recent_values[date_lag5.isoformat()]["TMIN"],
-                    "day_count_lag5": recent_values[date_lag5.isoformat()]["day_count"],
-                    "night_count_lag5": recent_values[date_lag5.isoformat()]["night_count"],
+                    "tmax_lag5": recent_values[date_lag5]["TMAX"],
+                    "tmin_lag5": recent_values[date_lag5]["TMIN"],
+                    "day_count_lag5": recent_values[date_lag5]["day_count"],
+                    "night_count_lag5": recent_values[date_lag5]["night_count"],
 
                     "date_est_lag6": date_lag6,
-                    "tmax_lag6": recent_values[date_lag6.isoformat()]["TMAX"],
-                    "tmin_lag6": recent_values[date_lag6.isoformat()]["TMIN"],
-                    "day_count_lag6": recent_values[date_lag6.isoformat()]["day_count"],
-                    "night_count_lag6": recent_values[date_lag6.isoformat()]["night_count"],
+                    "tmax_lag6": recent_values[date_lag6]["TMAX"],
+                    "tmin_lag6": recent_values[date_lag6]["TMIN"],
+                    "day_count_lag6": recent_values[date_lag6]["day_count"],
+                    "night_count_lag6": recent_values[date_lag6]["night_count"],
                 }
             ).first()
             session.flush()
             session.commit()
         except IntegrityError as e:
             session.rollback()
-            logger.error(e)
-            sys.exit("One Input Listing Per Day")
+            logger.error(f"(extract_weather) {e}")
+            sys.exit("(extract_weather) One Input Listing Per Day")
         except SQLAlchemyError as e:
             session.rollback()
-            logger.error(e)
-            sys.exit("Misc. Database Error")
+            logger.error(f"(extract_weather) {e}")
+            sys.exit("(extract_weather) Misc. Database Error")
 
     # Return dataframe, input_id
-    logger.info(f"Data Retrieved From API Data: {related_input_ids}")
+    logger.info(f"(extract_weather) Data Retrieved From API Data: {related_input_ids}")
     return output_df, related_input_ids
 
 # Create & Load Outputs
@@ -240,7 +240,9 @@ def log_previous_weather(api_df, input_id):
             present_dates = session.scalars(stmt).all()
     except SQLAlchemyError as e:
         logger.error(e)
-        sys.exit("Misc. Database Error")
+        sys.exit("(log_previous_weather) Misc. Database Error")
+
+    logger.info("(log_previous_weather) Gathered Previously Tracked Days")
 
     for date_lag in [date_lag1, date_lag2, date_lag3, date_lag4, date_lag5, date_lag6]:
         if (date_lag in present_dates):
@@ -261,13 +263,15 @@ def log_previous_weather(api_df, input_id):
                 session.commit()
             except IntegrityError as e:
                 session.rollback()
-                logger.error(e)
-                sys.exit("One Input Listing Per Day")
+                logger.error(f"(log_previous_weather) {e}")
+                sys.exit("(log_previous_weather) One Input Listing Per Day")
             except SQLAlchemyError as e:
                 session.rollback()
-                logger.error(e)
-                sys.exit("Misc. Database Error")
-    logger.info("Updated Record of True TMAX and TMIN Values for Previous Days")
+                logger.error(f"(log_previous_weather) {e}")
+                sys.exit("(log_previous_weather) Misc. Database Error")
+
+        logger.info(f"(log_previous_weather) Updated TMAX/TMIN Values for {date_lag.isoformat()}")
+    logger.info("(log_previous_weather) Updated Record of True TMAX and TMIN Values for Previous Days")
 
 def persistence_inference(api_df, input_id):
     # Run through wrapper

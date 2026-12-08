@@ -1,7 +1,7 @@
 name: ETL Pipeline
 on: 
     schedule:
-        - cron: "*/15 * * * *"
+        - cron: "47 10 * * *"
         
     workflow_dispatch:
         inputs:
@@ -15,7 +15,9 @@ on:
                     - INFO
                     - WARNING
                     - ERROR
-
+concurrency:
+  group: etl_pipeline
+  cancel-in-progress: false
 jobs:
     etl_pipeline:
         runs-on: windows-latest

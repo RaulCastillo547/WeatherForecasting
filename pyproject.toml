@@ -88,6 +88,7 @@ dependencies = [
     "prometheus-client==0.26.0",
     "prompt-toolkit==3.0.53",
     "psutil==7.2.2",
+    "psycopg[binary]>=3.3.9",
     "pure-eval==0.2.4",
     "pycparser==3.12",
     "pygments==2.21.0",
@@ -111,6 +112,7 @@ dependencies = [
     "setuptools==84.2.1",
     "six==1.17.0",
     "soupsieve==3.0.4",
+    "sqlalchemy>=2.1.9",
     "stack-data==0.6.3",
     "statsmodels==0.15.0",
     "sympy==1.14.0",
@@ -136,6 +138,9 @@ dependencies = [
 
 [project.scripts]
 training = "weather_forecasting.model_training:main"
+init_db = "weather_forecasting.db.init_db:init_db"
+reset_db = "weather_forecasting.db.init_db:reset_db"
+run_pipeline = "weather_forecasting.etl.pipeline:run_entire_pipeline"
 
 [build-system]
 requires = ["uv_build>=0.13.9,<0.14.0"]

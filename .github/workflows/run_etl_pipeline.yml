@@ -18,7 +18,7 @@ on:
 
 jobs:
     etl_pipeline:
-        runs-on: ubuntu-latest
+        runs-on: windows-latest
         env:
             DATABASE_URL: ${{ secrets.DATABASE_URL }}
             LOG_LEVEL: ${{ github.event.inputs.log_status }}

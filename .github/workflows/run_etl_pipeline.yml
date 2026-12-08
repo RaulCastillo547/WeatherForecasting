@@ -1,9 +1,8 @@
 name: ETL Pipeline
 on: 
     schedule:
-        - cron: "42 6 * * *"
-          timezone: 'America/New_York'
-
+        - cron: "*/15 * * * *"
+        
     workflow_dispatch:
         inputs:
             log_status:

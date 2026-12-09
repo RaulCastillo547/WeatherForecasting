@@ -1,12 +1,13 @@
 import numpy as np
 import pandas as pd
-import joblib
 
 from ..db.database_models import ModelTypes
 
 from datetime import date, timedelta, timezone
-from zoneinfo import ZoneInfo
+import math
+import joblib
 import json
+from zoneinfo import ZoneInfo
 
 with open(r'./artifacts/metadata.json', 'r') as fp:
     data = json.load(fp)
@@ -14,6 +15,11 @@ with open(r'./artifacts/metadata.json', 'r') as fp:
     STD_TEMP = data['STD_TEMP']
 
 # Fourier Feature Classes
+def fourier_sin(date_feature: date):
+    return math.sin(2*math.pi*(int(date_feature.strftime('%j')) - 1)/365)
+
+def fourier_cos(date_feature: date):
+    return math.cos(2*math.pi*(int(date_feature.strftime('%j')) - 1)/365)
 
 # Parent Class
 class BaseModel():
@@ -57,50 +63,55 @@ class LinearModel(BaseModel):
         curr_date = date_lag1 + timedelta(days=1)
 
         input_data = {
-            'TMAX_lag1': 0,
-            'TMIN_lag1': 0,
+            'TMAX_lag1': [(api_df.loc['TMAX', date_lag1] - MEAN_TEMP['TMAX'])/STD_TEMP['TMAX']],
+            'TMIN_lag1': [(api_df.loc['TMIN', date_lag1] - MEAN_TEMP['TMIN'])/STD_TEMP['TMIN']],
             
-            'TMAX_lag2': 0,
-            'TMIN_lag2': 0,
+            'TMAX_lag2': [(api_df.loc['TMAX', date_lag2] - MEAN_TEMP['TMAX'])/STD_TEMP['TMAX']],
+            'TMIN_lag2': [(api_df.loc['TMIN', date_lag2] - MEAN_TEMP['TMIN'])/STD_TEMP['TMIN']],
 
-            'TMAX_lag3': 0,
-            'TMIN_lag3': 0,
+            'TMAX_lag3': [(api_df.loc['TMAX', date_lag3] - MEAN_TEMP['TMAX'])/STD_TEMP['TMAX']],
+            'TMIN_lag3': [(api_df.loc['TMIN', date_lag3] - MEAN_TEMP['TMIN'])/STD_TEMP['TMIN']],
 
-            'TMAX_lag4': 0,
-            'TMIN_lag4': 0,
+            'TMAX_lag4': [(api_df.loc['TMAX', date_lag4] - MEAN_TEMP['TMAX'])/STD_TEMP['TMAX']],
+            'TMIN_lag4': [(api_df.loc['TMIN', date_lag4] - MEAN_TEMP['TMIN'])/STD_TEMP['TMIN']],
 
-            'TMAX_lag5': 0,
-            'TMIN_lag5': 0,
+            'TMAX_lag5': [(api_df.loc['TMAX', date_lag5] - MEAN_TEMP['TMAX'])/STD_TEMP['TMAX']],
+            'TMIN_lag5': [(api_df.loc['TMIN', date_lag5] - MEAN_TEMP['TMIN'])/STD_TEMP['TMIN']],
 
-            'TMAX_lag6': 0,
-            'TMIN_lag6': 0,
+            'TMAX_lag6': [(api_df.loc['TMAX', date_lag6] - MEAN_TEMP['TMAX'])/STD_TEMP['TMAX']],
+            'TMIN_lag6': [(api_df.loc['TMIN', date_lag6] - MEAN_TEMP['TMIN'])/STD_TEMP['TMIN']],
 
-            'FOURIER_SIN': 0,
-            'FOURIER_COS': 0,
+            'FOURIER_SIN': [fourier_sin(curr_date)],
+            'FOURIER_COS': [fourier_cos(curr_date)],
 
-            'FOURIER_SIN_lag1': 0,
-            'FOURIER_COS_lag1': 0,
+            'FOURIER_SIN_lag1': [fourier_sin(date_lag1)],
+            'FOURIER_COS_lag1': [fourier_cos(date_lag1)],
 
-            'FOURIER_SIN_lag2': 0,
-            'FOURIER_COS_lag2': 0,
+            'FOURIER_SIN_lag2': [fourier_sin(date_lag2)],
+            'FOURIER_COS_lag2': [fourier_cos(date_lag2)],
 
-            'FOURIER_SIN_lag3': 0,
-            'FOURIER_COS_lag3': 0,
+            'FOURIER_SIN_lag3': [fourier_sin(date_lag3)],
+            'FOURIER_COS_lag3': [fourier_cos(date_lag3)],
 
-            'FOURIER_SIN_lag4': 0,
-            'FOURIER_COS_lag4': 0,
+            'FOURIER_SIN_lag4': [fourier_sin(date_lag4)],
+            'FOURIER_COS_lag4': [fourier_cos(date_lag4)],
 
-            'FOURIER_SIN_lag5': 0,
-            'FOURIER_COS_lag5': 0,
+            'FOURIER_SIN_lag5': [fourier_sin(date_lag5)],
+            'FOURIER_COS_lag5': [fourier_cos(date_lag5)],
 
-            'FOURIER_SIN_lag6': 0,
-            'FOURIER_COS_lag6': 0,
+            'FOURIER_SIN_lag6': [fourier_sin(date_lag6)],
+            'FOURIER_COS_lag6': [fourier_cos(date_lag6)],
         }        
-        
+
+        input_df = pd.DataFrame(input_data)
+        X_features = input_df[self.model_data['features']].values
         linear_model = self.model_data['model']
-        feature_order = self.model_data['features']
+        outputs = linear_model.predict(X_features)
+
+        pred_tmax = (outputs[0][0]*STD_TEMP['TMAX'] + MEAN_TEMP['TMAX']).item()
+        pred_tmin = (outputs[0][1]*STD_TEMP['TMIN'] + MEAN_TEMP['TMIN']).item()
         
-        return {"pred_TMAX": 0, "pred_TMIN": 0}
+        return {"pred_TMAX": pred_tmax, "pred_TMIN": pred_tmin}
 
 # XGBoost
 
@@ -135,5 +146,5 @@ if __name__ == "__main__":
 
     print("\nLinear Model Predictions:")
     linear_model = LinearModel()
-    print(linear_model.model_data)
+    print(linear_model.forecast(test_df))
 

@@ -159,20 +159,20 @@ def extract_weather():
     date_lag6 = (ETL_RUN_DATETIME.date() - timedelta(days=6))
 
     recent_values = {
-        date_lag1: {"TMAX": None, "TMIN": None, "day_count": 0, "night_count": 0},
-        date_lag2: {"TMAX": None, "TMIN": None, "day_count": 0, "night_count": 0},
-        date_lag3: {"TMAX": None, "TMIN": None, "day_count": 0, "night_count": 0},
-        date_lag4: {"TMAX": None, "TMIN": None, "day_count": 0, "night_count": 0},
-        date_lag5: {"TMAX": None, "TMIN": None, "day_count": 0, "night_count": 0},
-        date_lag6: {"TMAX": None, "TMIN": None, "day_count": 0, "night_count": 0}
+        date_lag1: {"TMAX": -9999, "TMIN": 9999, "day_count": 0, "night_count": 0},
+        date_lag2: {"TMAX": -9999, "TMIN": 9999, "day_count": 0, "night_count": 0},
+        date_lag3: {"TMAX": -9999, "TMIN": 9999, "day_count": 0, "night_count": 0},
+        date_lag4: {"TMAX": -9999, "TMIN": 9999, "day_count": 0, "night_count": 0},
+        date_lag5: {"TMAX": -9999, "TMIN": 9999, "day_count": 0, "night_count": 0},
+        date_lag6: {"TMAX": -9999, "TMIN": 9999, "day_count": 0, "night_count": 0}
     }
 
     for datapoint in all_weather_gov_data:
         est_datetime = datapoint["est_timestamp"]
         est_date = est_datetime.date()
         if ((ETL_RUN_DATETIME.date() - timedelta(days=6)) <= est_date and est_date <= (ETL_RUN_DATETIME.date() - timedelta(days=1))):
-            recent_values[est_date]["TMAX"] = max(datapoint["temperature_farenheit"], recent_values[est_date]["TMAX"]) if recent_values[est_date]["TMAX"] is not None else datapoint["temperature_farenheit"]
-            recent_values[est_date]["TMIN"] = min(datapoint["temperature_farenheit"], recent_values[est_date]["TMIN"]) if recent_values[est_date]["TMIN"] is not None else datapoint["temperature_farenheit"]
+            recent_values[est_date]["TMAX"] = max(datapoint["temperature_farenheit"], recent_values[est_date]["TMAX"]) if (recent_values[est_date]["day_count"] + recent_values[est_date]["night_count"]) != 0 else datapoint["temperature_farenheit"]
+            recent_values[est_date]["TMIN"] = min(datapoint["temperature_farenheit"], recent_values[est_date]["TMIN"]) if (recent_values[est_date]["day_count"] + recent_values[est_date]["night_count"]) != 0 else datapoint["temperature_farenheit"]
             
             if (6 <= est_datetime.hour and est_datetime.hour <= 18):
                 recent_values[est_date]["day_count"] += 1

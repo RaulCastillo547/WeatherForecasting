@@ -1,7 +1,10 @@
 import numpy as np
 import pandas as pd
+from matplotlib import pyplot as plt
 
 from ..db.database_models import ModelTypes
+
+import xgboost as xgb
 
 from datetime import date, timedelta, timezone
 import math
@@ -114,6 +117,68 @@ class LinearModel(BaseModel):
         return {"pred_TMAX": pred_tmax, "pred_TMIN": pred_tmin}
 
 # XGBoost
+class XGBoostModel(BaseModel):
+    def __init__(self, model_url):
+        self.model_name = ModelTypes.XGBOOST
+        self.model = xgb.XGBRegressor(n_jobs=-1)
+        self.model.load_model(model_url)
+    
+    def forecast(self, api_df):
+        date_lag_dates = api_df.columns.sort_values(ascending=False)
+        date_lag1, date_lag2, date_lag3, date_lag4, date_lag5, date_lag6 = date_lag_dates
+        curr_date = date_lag1 + timedelta(days=1)
+
+        input_data = {
+            'TMAX_lag1': [(api_df.loc['TMAX', date_lag1] - MEAN_TEMP['TMAX'])/STD_TEMP['TMAX']],
+            'TMIN_lag1': [(api_df.loc['TMIN', date_lag1] - MEAN_TEMP['TMIN'])/STD_TEMP['TMIN']],
+            
+            'TMAX_lag2': [(api_df.loc['TMAX', date_lag2] - MEAN_TEMP['TMAX'])/STD_TEMP['TMAX']],
+            'TMIN_lag2': [(api_df.loc['TMIN', date_lag2] - MEAN_TEMP['TMIN'])/STD_TEMP['TMIN']],
+
+            'TMAX_lag3': [(api_df.loc['TMAX', date_lag3] - MEAN_TEMP['TMAX'])/STD_TEMP['TMAX']],
+            'TMIN_lag3': [(api_df.loc['TMIN', date_lag3] - MEAN_TEMP['TMIN'])/STD_TEMP['TMIN']],
+
+            'TMAX_lag4': [(api_df.loc['TMAX', date_lag4] - MEAN_TEMP['TMAX'])/STD_TEMP['TMAX']],
+            'TMIN_lag4': [(api_df.loc['TMIN', date_lag4] - MEAN_TEMP['TMIN'])/STD_TEMP['TMIN']],
+
+            'TMAX_lag5': [(api_df.loc['TMAX', date_lag5] - MEAN_TEMP['TMAX'])/STD_TEMP['TMAX']],
+            'TMIN_lag5': [(api_df.loc['TMIN', date_lag5] - MEAN_TEMP['TMIN'])/STD_TEMP['TMIN']],
+
+            'TMAX_lag6': [(api_df.loc['TMAX', date_lag6] - MEAN_TEMP['TMAX'])/STD_TEMP['TMAX']],
+            'TMIN_lag6': [(api_df.loc['TMIN', date_lag6] - MEAN_TEMP['TMIN'])/STD_TEMP['TMIN']],
+
+            'DATE_OF_YEAR': [int(curr_date.strftime('%j'))],
+
+            'FOURIER_SIN': [fourier_sin(curr_date)],
+            'FOURIER_COS': [fourier_cos(curr_date)],
+
+            'FOURIER_SIN_lag1': [fourier_sin(date_lag1)],
+            'FOURIER_COS_lag1': [fourier_cos(date_lag1)],
+
+            'FOURIER_SIN_lag2': [fourier_sin(date_lag2)],
+            'FOURIER_COS_lag2': [fourier_cos(date_lag2)],
+
+            'FOURIER_SIN_lag3': [fourier_sin(date_lag3)],
+            'FOURIER_COS_lag3': [fourier_cos(date_lag3)],
+
+            'FOURIER_SIN_lag4': [fourier_sin(date_lag4)],
+            'FOURIER_COS_lag4': [fourier_cos(date_lag4)],
+
+            'FOURIER_SIN_lag5': [fourier_sin(date_lag5)],
+            'FOURIER_COS_lag5': [fourier_cos(date_lag5)],
+
+            'FOURIER_SIN_lag6': [fourier_sin(date_lag6)],
+            'FOURIER_COS_lag6': [fourier_cos(date_lag6)],
+        }        
+
+        input_df = pd.DataFrame(input_data)
+        X_features = input_df[self.model.feature_names_in_]
+
+        outputs = self.model.predict(X_features)
+        pred_tmax = (outputs[0][0]*STD_TEMP['TMAX'] + MEAN_TEMP['TMAX']).item()
+        pred_tmin = (outputs[0][1]*STD_TEMP['TMIN'] + MEAN_TEMP['TMIN']).item()
+
+        return {"pred_TMAX": pred_tmax, "pred_TMIN": pred_tmin}
 
 # LSTM
 
@@ -147,4 +212,8 @@ if __name__ == "__main__":
     print("\nLinear Model Predictions:")
     linear_model = LinearModel()
     print(linear_model.forecast(test_df))
+
+    print("\nXGBoost Model Predictions:")
+    xgboost_model = XGBoostModel(r'./artifacts/xgboost/xgbregressor_model.json')
+    print(xgboost_model.forecast(test_df))
 

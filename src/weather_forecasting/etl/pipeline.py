@@ -15,11 +15,12 @@ Stages:
 
 from ..db.database_models import NOAAInputs, ActualWeather, ModelTypes, ModelPredictions
 from ..db.session import SessionLocal
+from .model_wrappers import PersistenceModel, ClimatologicalModel, LinearModel, XGBoostModel, LSTMModel
 
 import requests
 import pandas as pd
 
-from sqlalchemy import select, delete, insert, update, func
+from sqlalchemy import select, delete, insert, update, func, and_, or_
 from sqlalchemy.exc import SQLAlchemyError, IntegrityError
 
 from datetime import timedelta, datetime, UTC
@@ -164,20 +165,20 @@ def extract_weather():
     date_lag6 = (ETL_RUN_DATETIME.date() - timedelta(days=6))
 
     recent_values = {
-        date_lag1: {"TMAX": None, "TMIN": None, "day_count": 0, "night_count": 0},
-        date_lag2: {"TMAX": None, "TMIN": None, "day_count": 0, "night_count": 0},
-        date_lag3: {"TMAX": None, "TMIN": None, "day_count": 0, "night_count": 0},
-        date_lag4: {"TMAX": None, "TMIN": None, "day_count": 0, "night_count": 0},
-        date_lag5: {"TMAX": None, "TMIN": None, "day_count": 0, "night_count": 0},
-        date_lag6: {"TMAX": None, "TMIN": None, "day_count": 0, "night_count": 0}
+        date_lag1: {"TMAX": -9999, "TMIN": 9999, "day_count": 0, "night_count": 0},
+        date_lag2: {"TMAX": -9999, "TMIN": 9999, "day_count": 0, "night_count": 0},
+        date_lag3: {"TMAX": -9999, "TMIN": 9999, "day_count": 0, "night_count": 0},
+        date_lag4: {"TMAX": -9999, "TMIN": 9999, "day_count": 0, "night_count": 0},
+        date_lag5: {"TMAX": -9999, "TMIN": 9999, "day_count": 0, "night_count": 0},
+        date_lag6: {"TMAX": -9999, "TMIN": 9999, "day_count": 0, "night_count": 0}
     }
 
     for datapoint in all_weather_gov_data:
         est_datetime = datapoint["est_timestamp"]
         est_date = est_datetime.date()
         if ((ETL_RUN_DATETIME.date() - timedelta(days=6)) <= est_date and est_date <= (ETL_RUN_DATETIME.date() - timedelta(days=1))):
-            recent_values[est_date]["TMAX"] = max(datapoint["temperature_farenheit"], recent_values[est_date]["TMAX"]) if recent_values[est_date]["TMAX"] is not None else datapoint["temperature_farenheit"]
-            recent_values[est_date]["TMIN"] = min(datapoint["temperature_farenheit"], recent_values[est_date]["TMIN"]) if recent_values[est_date]["TMIN"] is not None else datapoint["temperature_farenheit"]
+            recent_values[est_date]["TMAX"] = max(datapoint["temperature_farenheit"], recent_values[est_date]["TMAX"]) if (recent_values[est_date]["day_count"] + recent_values[est_date]["night_count"]) != 0 else datapoint["temperature_farenheit"]
+            recent_values[est_date]["TMIN"] = min(datapoint["temperature_farenheit"], recent_values[est_date]["TMIN"]) if (recent_values[est_date]["day_count"] + recent_values[est_date]["night_count"]) != 0 else datapoint["temperature_farenheit"]
             
             if (6 <= est_datetime.hour and est_datetime.hour <= 18):
                 recent_values[est_date]["day_count"] += 1
@@ -296,31 +297,265 @@ def log_previous_weather(api_df, input_id):
     logger.info("(log_previous_weather) Updated Record of True TMAX and TMIN Values for Previous Days")
 
 def persistence_inference(api_df, input_id):
-    # Run through wrapper
+    # Init wrapper
+    model = PersistenceModel()
+    
+    # Check if Present
+    retrieved_row = None
+    with SessionLocal() as session:
+        try:
+            stmt = select(ModelPredictions).where(and_(
+                ModelPredictions.input_id == input_id,
+                ModelPredictions.model_type == model.model_name
+            ))
+            retrieved_row = session.scalars(stmt).first()
+        except SQLAlchemyError as e:
+            logger.error(f"(persistence_inference) {e}")
+            sys.exit("(persistence_inference) Misc. Database Error")
 
+    if (retrieved_row is not None):
+        predictions = {"pred_TMAX": retrieved_row.pred_tmax, "pred_TMIN": retrieved_row.pred_tmin}
+        logger.info("(persistence_inference) Retrieved Model Predictions")
+        logger.info(f"Persistence Model Predictions:\n-TMAX: {predictions['pred_TMAX']}\n-TMIN: {predictions['pred_TMIN']}")
+        return
+    
+    # Run wrapper
+    predictions = model.forecast(api_df)
+    
     # Load data to supabase if not present
+    with SessionLocal() as session:
+        try:
+            session.execute(
+                insert(ModelPredictions),
+                {
+                    "model_type": model.model_name,
+                    "input_id": input_id,
+                    "pred_tmax": predictions['pred_TMAX'],
+                    "pred_tmin": predictions['pred_TMIN']
+                }
+            )
+            session.flush()
+            session.commit()
+        except IntegrityError as e:
+            session.rollback()
+            logger.error(f"(persistence_inference) {e}")
+            sys.exit("(persistence_inference) Cannot Repeat Model Predictions for the Same Day")
+        except SQLAlchemyError as e:
+            session.rollback()
+            logger.error(f"(persistence_inference) {e}")
+            sys.exit("(persistence_inference) Misc. Database Error")
 
     # Return Predictions for Logging
-    return
+    logger.info("(persistence_inference) Inserted New Model Predictions")
+    logger.info(f"(persistence_inference) Persistence Baseline Predictions:\n-TMAX: {predictions['pred_TMAX']}\n-TMIN: {predictions['pred_TMIN']}")
 
 def climatological_inference(api_df, input_id):
-    pass
-    return
+    # Init wrapper
+    model = ClimatologicalModel(r'./artifacts/climatological/climatological_model.csv')
+
+    # Check if Present
+    retrieved_row = None
+    with SessionLocal() as session:
+        try:
+            stmt = select(ModelPredictions).where(and_(
+                ModelPredictions.input_id == input_id,
+                ModelPredictions.model_type == model.model_name
+            ))
+            retrieved_row = session.scalars(stmt).first()
+        except SQLAlchemyError as e:
+            logger.error(f"(climatological_inference) {e}")
+            sys.exit("(climatological_inference) Misc. Database Error")
+
+    if (retrieved_row is not None):
+        predictions = {"pred_TMAX": retrieved_row.pred_tmax, "pred_TMIN": retrieved_row.pred_tmin}
+        logger.info("(climatological_inference) Retrieved Model Predictions")
+        logger.info(f"(climatological_inference) Climatological Baseline Predictions:\n-TMAX: {predictions['pred_TMAX']}\n-TMIN: {predictions['pred_TMIN']}")
+        return
+
+    # Run through wrapper
+    predictions = model.forecast(api_df)
+
+    # Load data to supabase if not present
+    with SessionLocal() as session:
+        try:
+            session.execute(
+                insert(ModelPredictions),
+                {
+                    "model_type": model.model_name,
+                    "input_id": input_id,
+                    "pred_tmax": predictions['pred_TMAX'],
+                    "pred_tmin": predictions['pred_TMIN']
+                }
+            )
+            session.flush()
+            session.commit()
+        except IntegrityError as e:
+            session.rollback()
+            logger.error(f"(climatological_inference) {e}")
+            sys.exit("(climatological_inference) Cannot Repeat Model Predictions for the Same Day")
+        except SQLAlchemyError as e:
+            session.rollback()
+            logger.error(f"(climatological_inference) {e}")
+            sys.exit("(climatological_inference) Misc. Database Error")
+
+    # Return Predictions for Logging
+    logger.info("(climatological_inference) Inserted New Model Predictions")
+    logger.info(f"(climatological_inference) Climatological Model Predictions:\n-TMAX: {predictions['pred_TMAX']}\n-TMIN: {predictions['pred_TMIN']}")
 
 def linear_inference(api_df, input_id):
-    pass
+    # Init wrapper
+    model = LinearModel(r'./artifacts/linear/linear_model.joblib')
 
-    return
+    # Check if Present
+    retrieved_row = None
+    with SessionLocal() as session:
+        try:
+            stmt = select(ModelPredictions).where(and_(
+                ModelPredictions.input_id == input_id,
+                ModelPredictions.model_type == model.model_name
+            ))
+            retrieved_row = session.scalars(stmt).first()
+        except SQLAlchemyError as e:
+            logger.error(f"(linear_inference) {e}")
+            sys.exit("(linear_inference) Misc. Database Error")
+
+    if (retrieved_row is not None):
+        predictions = {"pred_TMAX": retrieved_row.pred_tmax, "pred_TMIN": retrieved_row.pred_tmin}
+        logger.info("(linear_inference) Retrieved Model Predictions")
+        logger.info(f"(linear_inference) Linear Model Predictions:\n-TMAX: {predictions['pred_TMAX']}\n-TMIN: {predictions['pred_TMIN']}")
+        return
+
+    # Run wrapper
+    predictions = model.forecast(api_df)
+
+    # Load data to supabase if not present
+    with SessionLocal() as session:
+        try:
+            session.execute(
+                insert(ModelPredictions),
+                {
+                    "model_type": model.model_name,
+                    "input_id": input_id,
+                    "pred_tmax": predictions['pred_TMAX'],
+                    "pred_tmin": predictions['pred_TMIN']
+                }
+            )
+            session.flush()
+            session.commit()
+        except IntegrityError as e:
+            session.rollback()
+            logger.error(f"(linear_inference) {e}")
+            sys.exit("(linear_inference) Cannot Repeat Model Predictions for the Same Day")
+        except SQLAlchemyError as e:
+            session.rollback()
+            logger.error(f"(linear_inference) {e}")
+            sys.exit("(linear_inference) Misc. Database Error")
+
+    # Return Predictions for Logging
+    logger.info("(linear_inference) Inserted New Model Predictions")
+    logger.info(f"(linear_inference) Linear Model Predictions:\n-TMAX: {predictions['pred_TMAX']}\n-TMIN: {predictions['pred_TMIN']}")
 
 def xgboost_inference(api_df, input_id):
-    pass
+    # Init wrapper
+    model = XGBoostModel(r'./artifacts/xgboost/xgbregressor_model.json')
+    
+    # Check if Present
+    retrieved_row = None
+    with SessionLocal() as session:
+        try:
+            stmt = select(ModelPredictions).where(and_(
+                ModelPredictions.input_id == input_id,
+                ModelPredictions.model_type == model.model_name
+            ))
+            retrieved_row = session.scalars(stmt).first()
+        except SQLAlchemyError as e:
+            logger.error(f"(xgboost_inference) {e}")
+            sys.exit("(xgboost_inference) Misc. Database Error")
 
-    return
+    if (retrieved_row is not None):
+        predictions = {"pred_TMAX": retrieved_row.pred_tmax, "pred_TMIN": retrieved_row.pred_tmin}
+        logger.info("(xgboost_inference) Retrieved Model Predictions")
+        logger.info(f"(xgboost_inference) XGBoost Model Predictions:\n-TMAX: {predictions['pred_TMAX']}\n-TMIN: {predictions['pred_TMIN']}")
+        return
+    
+    # Run wrapper
+    predictions = model.forecast(api_df)
+
+    # Load data to supabase if not present
+    with SessionLocal() as session:
+        try:
+            session.execute(
+                insert(ModelPredictions),
+                {
+                    "model_type": model.model_name,
+                    "input_id": input_id,
+                    "pred_tmax": predictions['pred_TMAX'],
+                    "pred_tmin": predictions['pred_TMIN']
+                }
+            )
+            session.flush()
+            session.commit()
+        except IntegrityError as e:
+            session.rollback()
+            logger.error(f"(xgboost_inference) {e}")
+        except SQLAlchemyError as e:
+            session.rollback()
+            logger.error(f"(xgboost_inference) {e}")
+
+    # Return Predictions for Logging
+    logger.info("(xgboost_inference) Inserted New Model Predictions")
+    logger.info(f"(xgboost_inference) XGBoost Model Predictions:\n-TMAX: {predictions['pred_TMAX']}\n-TMIN: {predictions['pred_TMIN']}")
 
 def lstm_inference(api_df, input_id):
-    pass
+    # Init wrapper
+    model = LSTMModel(r'./artifacts/lstm/lstm_model.pt')
 
-    return
+    # Check if Present
+    retrieved_row = None
+    with SessionLocal() as session:
+        try:
+            stmt = select(ModelPredictions).where(and_(
+                ModelPredictions.input_id == input_id,
+                ModelPredictions.model_type == model.model_name
+            ))
+            retrieved_row = session.scalars(stmt).first()
+        except SQLAlchemyError as e:
+            logger.error(f"(lstm_inference) {e}")
+            sys.exit("(lstm_inference) Misc. Database Error")
+
+    if (retrieved_row is not None):
+        predictions = {"pred_TMAX": retrieved_row.pred_tmax, "pred_TMIN": retrieved_row.pred_tmin}
+        logger.info("(lstm_inference) Retrieved Model Predictions")
+        logger.info(f"(lstm_inference) LSTM Model Predictions:\n-TMAX: {predictions['pred_TMAX']}\n-TMIN: {predictions['pred_TMIN']}")
+        return
+
+    # Run wrapper
+    predictions = model.forecast(api_df)
+
+    # Load data to supabase if not present
+    with SessionLocal() as session:
+        try:
+            session.execute(
+                insert(ModelPredictions),
+                {
+                    "model_type": model.model_name,
+                    "input_id": input_id,
+                    "pred_tmax": predictions['pred_TMAX'],
+                    "pred_tmin": predictions['pred_TMIN']
+                }
+            )
+            session.flush()
+            session.commit()
+        except IntegrityError as e:
+            session.rollback()
+            logger.error(f"(lstm_inference) {e}")
+        except SQLAlchemyError as e:
+            session.rollback()
+            logger.error(f"(lstm_inference) {e}")
+
+    # Return Predictions for Logging
+    logger.info("(lstm_inference) Inserted New Model Predictions")
+    logger.info(f"(lstm_inference) LSTM Model Predictions:\n-TMAX: {predictions['pred_TMAX']}\n-TMIN: {predictions['pred_TMIN']}")
 
 def run_entire_pipeline():
     api_df, input_id = extract_weather()

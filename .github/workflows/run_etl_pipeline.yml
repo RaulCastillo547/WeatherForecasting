@@ -20,7 +20,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
     etl_pipeline:
-        runs-on: windows-latest
+        runs-on: ubuntu-latest
         env:
             DATABASE_URL: ${{ secrets.DATABASE_URL }}
             LOG_LEVEL: ${{ github.event.inputs.log_status }}

@@ -59,7 +59,7 @@ logging.basicConfig(
 
 if (not valid_log):
     logger.warning(f"{LOG_LEVEL} is not a valid log state; INFO will be set instead")
-
+    
 ETL_RUN_DATETIME = datetime.now(ZoneInfo('America/New_York'))
 
 # Extract Weather

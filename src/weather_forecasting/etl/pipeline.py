@@ -29,9 +29,10 @@ import os
 import sys
 import time
 
-LOG_LEVEL = os.environ.get('LOG_LEVEL', 'INFO')
+LOG_LEVEL = os.environ.get('LOG_LEVEL', 'INFO').upper()
+valid_log = True
 match (LOG_LEVEL):
-    case 'Critical':
+    case 'CRITICAL':
         level = logging.CRITICAL
     case 'ERROR':
         level = logging.ERROR
@@ -44,7 +45,8 @@ match (LOG_LEVEL):
     case 'NOTSET':
         level = logging.NOTSET
     case _:
-        raise EnvironmentError("Improper LOG_LEVEL Set; Use NOTSET, DEBUG, INFO, WARNING, or ERROR")
+        level = logging.INFO
+        valid_log = False
 
 logger = logging.getLogger(__name__)
 logging.basicConfig(
@@ -53,6 +55,9 @@ logging.basicConfig(
     datefmt="%Y-%m-%d %H:%M",
     level=level,
 )
+
+if (not valid_log):
+    logger.warning(f"{LOG_LEVEL} is not a valid log state; INFO will be set instead")
 
 ETL_RUN_DATETIME = datetime.now(ZoneInfo('America/New_York'))
 

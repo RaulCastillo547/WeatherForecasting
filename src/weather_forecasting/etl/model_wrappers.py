@@ -60,9 +60,9 @@ class ClimatologicalModel(BaseModel):
 
 # Linear
 class LinearModel(BaseModel):
-    def __init__(self):
+    def __init__(self, model_url):
         self.model_name = ModelTypes.LINEAR
-        self.model_data = joblib.load(r'./artifacts/linear/linear_model.joblib')
+        self.model_data = joblib.load(model_url)
     
     def forecast(self, api_df: pd.DataFrame):
         date_lag_dates = api_df.columns.sort_values(ascending=False)
@@ -326,7 +326,7 @@ if __name__ == "__main__":
 
     print("\nLinear Model Predictions:")
     start_time = datetime.now()
-    linear_model = LinearModel()
+    linear_model = LinearModel(r'./artifacts/linear/linear_model.joblib')
     end_time = datetime.now()
     print(linear_model.forecast(test_df))
     print(f"Time Length: {(end_time - start_time).total_seconds()}s")

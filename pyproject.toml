@@ -29,6 +29,7 @@ dependencies = [
     "debugpy==1.8.22",
     "defusedxml==0.7.1",
     "executing==2.3.0",
+    "fastapi[standard]>=0.168.5",
     "fastjsonschema==2.22.2",
     "filelock==4.2.4",
     "fonttools==4.67.0",

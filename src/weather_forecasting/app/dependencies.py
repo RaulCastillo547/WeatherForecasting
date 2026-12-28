@@ -7,4 +7,4 @@ async def create_async_session():
     except Exception as e:
         raise e
     finally:
-        db.close()
+        await db.close()

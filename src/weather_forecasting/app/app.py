@@ -7,11 +7,21 @@ Plan:
 
 from fastapi import FastAPI
 from fastapi.responses import RedirectResponse
+from .routers import webpage, predictions
 
-app = FastAPI()
+app = FastAPI(
+    title="ML Weather Forecaster",
+    description="Shows the predictions of various ml models overtime",
+    contact={
+        "name": "Raul Castillo",
+        "url": "https://github.com/RaulCastillo547/WeatherForecasting",
+        "email": "morales7258@gmail.com"
+    }
+)
 
-app.frontend("/homepage", directory="frontend")
+app.include_router(webpage.router)
+app.include_router(predictions.router)
 
-@app.get("/")
-async def home_page():
-    return {"Output": "Hello World!!!!!"}
+@app.get("/", include_in_schema=False)
+async def base_url_redirect():
+    return RedirectResponse("/docs")

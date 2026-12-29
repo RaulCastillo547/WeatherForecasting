@@ -1,4 +1,4 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException, status
 
 router = APIRouter(
     prefix="/homepage",
@@ -7,8 +7,8 @@ router = APIRouter(
 
 @router.get("/")
 async def main_page():
-    return {"Output": "Temporary"}
+    raise HTTPException(status.HTTP_501_NOT_IMPLEMENTED, "Haven't implemented the frontend yet")
 
-@router.get("/{date}")
-async def show_predictions():
-    return {"Output": "Temporary"}
+# @router.get("/{date}")
+# async def show_predictions():
+#     return {"Output": "Temporary"}

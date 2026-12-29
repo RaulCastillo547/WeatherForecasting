@@ -93,6 +93,7 @@ dependencies = [
     "psycopg[binary]>=3.3.9",
     "pure-eval==0.2.4",
     "pycparser==3.12",
+    "pydantic>=2.14.4",
     "pygments==2.21.0",
     "pyparsing==3.3.3",
     "python-dateutil==3.0.0",

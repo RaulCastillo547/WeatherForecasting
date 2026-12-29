@@ -4,7 +4,7 @@ from ...db.database_models import ModelPredictions, NOAAInputs, ActualWeather, M
 from fastapi import APIRouter, Path, Depends, HTTPException, status
 from fastapi.responses import RedirectResponse
 
-from sqlalchemy import select
+from sqlalchemy import select, func
 from sqlalchemy.orm import selectinload
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -44,51 +44,62 @@ if (not valid_log):
     logger.warning(f"{LOG_LEVEL} is not a valid log state; INFO will be set instead")
 
 router = APIRouter(
-    prefix="/predictions",
-    tags=["prediction"]
+    prefix="/true_weather",
+    tags=["true_weather"]
 )
 
-@router.get("/latest")
-async def retrieve_latest_prediction(
+@router.get("/all_available_dates")
+async def retrieve_all_dates(
     session:Annotated[AsyncSession, Depends(create_async_session)]
 ):
     # Search database
-    stmt = select(NOAAInputs.date_est)
+    stmt = select(ActualWeather.date_est).order_by(ActualWeather.date_est)
     retrieved_session = await session.scalars(stmt)
     retrieved_dates = retrieved_session.all()
 
+    # Raise error if database lacks entries
     if (len(retrieved_dates) <= 0):
+        raise HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR, "No true weather temperatures have been captured yet")
+
+    return {"all_dates": retrieved_dates}
+
+@router.get("/latest")
+async def retrieve_latest_true_weather(
+    session:Annotated[AsyncSession, Depends(create_async_session)]
+):
+    # Search database for max date
+    stmt = (
+        select(func.max(ActualWeather.date_est))
+    )
+    max_date = await session.scalar(stmt)
+
+    # Raise error if database lacks
+    if (max_date is None):
         raise HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR, "No predictions have been captured yet")
 
-    relative_url = router.url_path_for("retrieve_prediction", date=max(retrieved_dates))
+    relative_url = router.url_path_for("retrieve_true_weather", date=max_date)
     return RedirectResponse(relative_url)
 
 @router.get("/{date}")
-async def retrieve_prediction(
+async def retrieve_true_weather(
     date:Annotated[datetime.date, Path(description="Date in YYYY-MM-DD format")],
     session:Annotated[AsyncSession, Depends(create_async_session)]
-):      
+):
     # Search for date
-    stmt = select(NOAAInputs).where(NOAAInputs.date_est == date).options(selectinload(NOAAInputs.model_predictions))
-    retrieved_session = await session.scalars(stmt)
-    retrieved_row = retrieved_session.first()
+    stmt = (
+        select(ActualWeather)
+        .where(ActualWeather.date_est == date)
+    )
+    true_weather_record = await session.scalar(stmt)
 
-    # If date not found, output 404
-    if (retrieved_row is None):
+    if (true_weather_record is None):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Date not found")
-    
-    # Return Each Model Value
-    associated_model_predictions = retrieved_row.model_predictions
-    all_model_names = list(map(lambda x: x.value, list(ModelTypes)))
-    model_to_pred_temps = {model_name:{"log_timestamp_utc": None, "pred_TMAX": None, "pred_TMIN": None} for model_name in all_model_names}
-    
-    for model_prediction in associated_model_predictions:
-        curr_model_name = model_prediction.model_type.value
-        model_to_pred_temps[curr_model_name]["pred_TMAX"] = model_prediction.pred_tmax
-        model_to_pred_temps[curr_model_name]["pred_TMIN"] = model_prediction.pred_tmin
-        model_to_pred_temps[curr_model_name]["log_timestamp_utc"] = model_prediction.log_timestamp_utc
-    
+
     return {
-        "date": date,
-        "model_predictions": model_to_pred_temps.copy()
+        "date": true_weather_record.date_est,
+        "log_timestamp_utc": true_weather_record.log_timestamp_utc,
+        "true_temperatures": {
+            "TMAX": true_weather_record.tmax,
+            "TMIN": true_weather_record.tmin
+        },
     }

@@ -39,7 +39,7 @@ htmlcov/
 # *.pickle
 
 # Machine-specific VS Code settings
-/.vscode/settings.json
+/.vscode
 
 # Operating system files
 .DS_Store

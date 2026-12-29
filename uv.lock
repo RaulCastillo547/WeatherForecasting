@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.14"
 resolution-markers = [
     "sys_platform == 'win32'",
@@ -3678,6 +3678,7 @@ dependencies = [
     { name = "psycopg", extra = ["binary"] },
     { name = "pure-eval" },
     { name = "pycparser" },
+    { name = "pydantic" },
     { name = "pygments" },
     { name = "pyparsing" },
     { name = "python-dateutil" },
@@ -3809,6 +3810,7 @@ requires-dist = [
     { name = "psycopg", extras = ["binary"], specifier = ">=3.3.9" },
     { name = "pure-eval", specifier = "==0.2.4" },
     { name = "pycparser", specifier = "==3.12" },
+    { name = "pydantic", specifier = ">=2.14.4" },
     { name = "pygments", specifier = "==2.21.0" },
     { name = "pyparsing", specifier = "==3.3.3" },
     { name = "python-dateutil", specifier = "==3.0.0" },

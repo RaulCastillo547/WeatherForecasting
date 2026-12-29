@@ -91,7 +91,7 @@ async def retrieve_latest_predicted_weather(
 async def retrieve_predicted_weather(
     date:Annotated[datetime.date, Path(description="Date in YYYY-MM-DD format")],
     session:Annotated[AsyncSession, Depends(create_async_session)]
-):      
+):
     # Search for date
     stmt = (
         select(NOAAInputs)

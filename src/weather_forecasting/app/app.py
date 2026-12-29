@@ -7,7 +7,7 @@ Plan:
 
 from fastapi import FastAPI
 from fastapi.responses import RedirectResponse
-from .routers import noaa_inputs, predicted_weather, true_weather, webpage
+from .routers import model_inputs, predicted_weather, true_weather, webpage
 
 app = FastAPI(
     title="ML Weather Forecaster",
@@ -22,6 +22,7 @@ app = FastAPI(
 app.include_router(webpage.router)
 app.include_router(predicted_weather.router)
 app.include_router(true_weather.router)
+app.include_router(model_inputs.router)
 
 @app.get("/", include_in_schema=False)
 async def base_url_redirect():

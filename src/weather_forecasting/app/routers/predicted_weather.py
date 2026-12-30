@@ -1,5 +1,6 @@
 from ..dependencies import create_async_session
 from ...db.database_models import ModelPredictions, NOAAInputs, ActualWeather, ModelTypes
+from ..schemas import AvailableDatesOut, AllModelPredictionsOut, ModelPredictionCard
 
 from fastapi import APIRouter, Path, Depends, HTTPException, status
 from fastapi.responses import RedirectResponse
@@ -45,13 +46,13 @@ if (not valid_log):
 
 router = APIRouter(
     prefix="/predicted_weather",
-    tags=["predicted_weather"]
+    tags=["Predicted Weather"]
 )
 
 @router.get("/all_available_dates")
 async def retrieve_all_dates(
     session:Annotated[AsyncSession, Depends(create_async_session)]
-):
+) -> AvailableDatesOut:
     # Search database
     stmt = (
         select(NOAAInputs.date_est)
@@ -67,12 +68,13 @@ async def retrieve_all_dates(
     if (len(retrieved_dates) <= 0):
         raise HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR, "No predictions have been captured yet")
 
-    return {"all_dates": retrieved_dates}
+    output = {"all_dates": retrieved_dates}
+    return AvailableDatesOut(**output)
 
 @router.get("/latest")
 async def retrieve_latest_predicted_weather(
     session:Annotated[AsyncSession, Depends(create_async_session)]
-):
+) -> RedirectResponse:
     # Search database
     stmt = (
         select(func.max(NOAAInputs.date_est))
@@ -91,7 +93,7 @@ async def retrieve_latest_predicted_weather(
 async def retrieve_predicted_weather(
     date:Annotated[datetime.date, Path(description="Date in YYYY-MM-DD format")],
     session:Annotated[AsyncSession, Depends(create_async_session)]
-):
+) -> AllModelPredictionsOut:
     # Search for date
     stmt = (
         select(NOAAInputs)
@@ -113,15 +115,12 @@ async def retrieve_predicted_weather(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No predictions have been made for the date yet")
     
     all_model_names = list(map(lambda x: x.value, list(ModelTypes)))
-    model_to_pred_temps = {model_name:{"log_timestamp_utc": None, "pred_TMAX": None, "pred_TMIN": None} for model_name in all_model_names}
-    
+    model_to_pred_temps = {model_name: ModelPredictionCard(log_timestamp_utc=None, pred_tmax=None, pred_tmin=None) for model_name in all_model_names}
+
     for model_prediction in associated_model_predictions:
         curr_model_name = model_prediction.model_type.value
-        model_to_pred_temps[curr_model_name]["pred_TMAX"] = model_prediction.pred_tmax
-        model_to_pred_temps[curr_model_name]["pred_TMIN"] = model_prediction.pred_tmin
-        model_to_pred_temps[curr_model_name]["log_timestamp_utc"] = model_prediction.log_timestamp_utc
-    
-    return {
-        "date": date,
-        "model_predictions": model_to_pred_temps.copy()
-    }
+        model_to_pred_temps[curr_model_name].pred_tmax = model_prediction.pred_tmax
+        model_to_pred_temps[curr_model_name].pred_tmin = model_prediction.pred_tmin
+        model_to_pred_temps[curr_model_name].log_timestamp_utc = model_prediction.log_timestamp_utc
+
+    return AllModelPredictionsOut(date=date, model_predictions=model_to_pred_temps.copy())

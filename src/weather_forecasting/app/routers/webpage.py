@@ -2,10 +2,10 @@ from fastapi import APIRouter, HTTPException, status
 
 router = APIRouter(
     prefix="/homepage",
-    tags=["homepage"]
+    tags=["Homepage"]
 )
 
-@router.get("/")
+@router.get("/latest")
 async def main_page():
     raise HTTPException(status.HTTP_501_NOT_IMPLEMENTED, "Haven't implemented the frontend yet")
 

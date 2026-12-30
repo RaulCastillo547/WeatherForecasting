@@ -1,5 +1,6 @@
 from ..dependencies import create_async_session
 from ...db.database_models import ModelPredictions, NOAAInputs, ActualWeather, ModelTypes
+from ..schemas import AvailableDatesOut, TrueWeatherOut
 
 from fastapi import APIRouter, Path, Depends, HTTPException, status
 from fastapi.responses import RedirectResponse
@@ -45,7 +46,7 @@ if (not valid_log):
 
 router = APIRouter(
     prefix="/true_weather",
-    tags=["true_weather"]
+    tags=["True Weather"]
 )
 
 @router.get("/all_available_dates")
@@ -61,12 +62,13 @@ async def retrieve_all_dates(
     if (len(retrieved_dates) <= 0):
         raise HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR, "No true weather temperatures have been captured yet")
 
-    return {"all_dates": retrieved_dates}
+    output = {"all_dates": retrieved_dates}
+    return AvailableDatesOut(**output)
 
 @router.get("/latest")
 async def retrieve_latest_true_weather(
     session:Annotated[AsyncSession, Depends(create_async_session)]
-):
+) -> RedirectResponse:
     # Search database for max date
     stmt = (
         select(func.max(ActualWeather.date_est))
@@ -84,7 +86,7 @@ async def retrieve_latest_true_weather(
 async def retrieve_true_weather(
     date:Annotated[datetime.date, Path(description="Date in YYYY-MM-DD format")],
     session:Annotated[AsyncSession, Depends(create_async_session)]
-):
+) -> TrueWeatherOut:
     # Search for date
     stmt = (
         select(ActualWeather)
@@ -95,11 +97,11 @@ async def retrieve_true_weather(
     if (true_weather_record is None):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Date not found")
 
-    return {
+    output = {
         "date": true_weather_record.date_est,
         "log_timestamp_utc": true_weather_record.log_timestamp_utc,
-        "true_temperatures": {
-            "TMAX": true_weather_record.tmax,
-            "TMIN": true_weather_record.tmin
-        },
+        "tmax": true_weather_record.tmax,
+        "tmin": true_weather_record.tmin
     }
+
+    return TrueWeatherOut(**output)

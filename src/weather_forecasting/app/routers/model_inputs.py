@@ -1,5 +1,6 @@
 from ..dependencies import create_async_session
 from ...db.database_models import ModelPredictions, NOAAInputs, ActualWeather, ModelTypes
+from ..schemas import AvailableDatesOut, ModelInputsOut, ModelLagFeature
 
 from fastapi import APIRouter, Path, Depends, HTTPException, status
 from fastapi.responses import RedirectResponse
@@ -46,13 +47,13 @@ if (not valid_log):
 
 router = APIRouter(
     prefix="/model_inputs",
-    tags=["model_inputs"]
+    tags=["Model Inputs"]
 )
 
 @router.get("/all_available_dates")
 async def retrieve_all_dates(
     session:Annotated[AsyncSession, Depends(create_async_session)]
-):
+) -> AvailableDatesOut:
     # Search Database
     stmt = (
         select(NOAAInputs.date_est)
@@ -72,7 +73,7 @@ async def retrieve_all_dates(
 @router.get("/latest")
 async def retrieve_latest_model_inputs(
     session:Annotated[AsyncSession, Depends(create_async_session)]
-):
+) -> RedirectResponse:
     # Search Database
     stmt = (
         select(func.max(NOAAInputs.date_est))
@@ -90,7 +91,7 @@ async def retrieve_latest_model_inputs(
 async def retrieve_model_inputs(
     date:Annotated[datetime.date, Path(description="Date in YYYY-MM-DD format")],
     session:Annotated[AsyncSession, Depends(create_async_session)]
-):
+) -> ModelInputsOut:
     # Search for Date
     stmt = (
         select(NOAAInputs)
@@ -103,54 +104,49 @@ async def retrieve_model_inputs(
     if (retrieved_row is None):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Date not found")
 
-    return {
-        "date": date,
-        "log_timestamp_utc": retrieved_row.log_timestamp_utc,
-        "lag1": {
-            "date": retrieved_row.date_est_lag1,
-            "tmax": retrieved_row.tmax_lag1,
-            "tmin": retrieved_row.tmin_lag1,
-            "day_count": retrieved_row.day_count_lag1,
-            "night_count": retrieved_row.night_count_lag1,
-        },
-        
-        "lag2": {
-            "date": retrieved_row.date_est_lag2,
-            "tmax": retrieved_row.tmax_lag2,
-            "tmin": retrieved_row.tmin_lag2,
-            "day_count": retrieved_row.day_count_lag2,
-            "night_count": retrieved_row.night_count_lag2,
-        },
-
-        "lag3": {
-            "date": retrieved_row.date_est_lag3,
-            "tmax": retrieved_row.tmax_lag3,
-            "tmin": retrieved_row.tmin_lag3,
-            "day_count": retrieved_row.day_count_lag3,
-            "night_count": retrieved_row.night_count_lag3,
-        },
-
-        "lag4": {
-            "date": retrieved_row.date_est_lag4,
-            "tmax": retrieved_row.tmax_lag4,
-            "tmin": retrieved_row.tmin_lag4,
-            "day_count": retrieved_row.day_count_lag4,
-            "night_count": retrieved_row.night_count_lag4,
-        },
-
-        "lag5": {
-            "date": retrieved_row.date_est_lag5,
-            "tmax": retrieved_row.tmax_lag5,
-            "tmin": retrieved_row.tmin_lag5,
-            "day_count": retrieved_row.day_count_lag5,
-            "night_count": retrieved_row.night_count_lag5,
-        },
-
-        "lag6": {
-            "date": retrieved_row.date_est_lag6,
-            "tmax": retrieved_row.tmax_lag6,
-            "tmin": retrieved_row.tmin_lag6,
-            "day_count": retrieved_row.day_count_lag6,
-            "night_count": retrieved_row.night_count_lag6,
-        }
-    }
+    return ModelInputsOut(
+        date=date,
+        log_timestamp_utc=retrieved_row.log_timestamp_utc,
+        lag1=ModelLagFeature(
+            date=retrieved_row.date_est_lag1,
+            tmax=retrieved_row.tmax_lag1,
+            tmin=retrieved_row.tmin_lag1,
+            day_count=retrieved_row.day_count_lag1,
+            night_count=retrieved_row.night_count_lag1
+        ),
+        lag2=ModelLagFeature(
+            date=retrieved_row.date_est_lag2,
+            tmax=retrieved_row.tmax_lag2,
+            tmin=retrieved_row.tmin_lag2,
+            day_count=retrieved_row.day_count_lag2,
+            night_count=retrieved_row.night_count_lag2
+        ),
+        lag3=ModelLagFeature(
+            date=retrieved_row.date_est_lag3,
+            tmax=retrieved_row.tmax_lag3,
+            tmin=retrieved_row.tmin_lag3,
+            day_count=retrieved_row.day_count_lag3,
+            night_count=retrieved_row.night_count_lag3
+        ),
+        lag4=ModelLagFeature(
+            date=retrieved_row.date_est_lag4,
+            tmax=retrieved_row.tmax_lag4,
+            tmin=retrieved_row.tmin_lag4,
+            day_count=retrieved_row.day_count_lag4,
+            night_count=retrieved_row.night_count_lag4
+        ),
+        lag5=ModelLagFeature(
+            date=retrieved_row.date_est_lag5,
+            tmax=retrieved_row.tmax_lag5,
+            tmin=retrieved_row.tmin_lag5,
+            day_count=retrieved_row.day_count_lag5,
+            night_count=retrieved_row.night_count_lag5
+        ),
+        lag6=ModelLagFeature(
+            date=retrieved_row.date_est_lag6,
+            tmax=retrieved_row.tmax_lag6,
+            tmin=retrieved_row.tmin_lag6,
+            day_count=retrieved_row.day_count_lag6,
+            night_count=retrieved_row.night_count_lag6 
+        ),
+    )

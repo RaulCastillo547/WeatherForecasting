@@ -70,7 +70,7 @@ async def retrieve_all_dates(
 
     return {"all_dates": retrieved_dates}
 
-@router.get("/latest")
+@router.get("/latest", response_model=ModelInputsOut)
 async def retrieve_latest_model_inputs(
     session:Annotated[AsyncSession, Depends(create_async_session)]
 ) -> RedirectResponse:

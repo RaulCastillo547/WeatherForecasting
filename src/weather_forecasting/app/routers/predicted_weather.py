@@ -71,7 +71,7 @@ async def retrieve_all_dates(
     output = {"all_dates": retrieved_dates}
     return AvailableDatesOut(**output)
 
-@router.get("/latest")
+@router.get("/latest", response_model=AllModelPredictionsOut)
 async def retrieve_latest_predicted_weather(
     session:Annotated[AsyncSession, Depends(create_async_session)]
 ) -> RedirectResponse:

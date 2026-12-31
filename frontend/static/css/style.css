@@ -1,23 +1,54 @@
+/* General HTML Styling and CSS Variables */
+:root{
+    --website-title-size: 50px;
+
+    --header-warning-text-size: 30px;
+    --header-warning-line-height: 1.4;
+
+    --pagination-text-size: 35px;
+    --pagination-button-inset: 0px;
+    --pagination-margin: 30px;
+
+    --true-daily-title-size: 40px;
+    --true-daily-value-size: 40px;
+    --true-daily-gap: 175px;
+    --true-daily-margin: 75px;
+    --true-daily-value-offset: 30px;
+
+    --prediction-table-column-spacing: 10px;
+    --prediction-table-header-size: 40px;
+    --prediction-table-value-size: 35px;
+    --prediction-table-section-gap: 25px;
+    --prediction-table-margin: 30px;
+    --prediction-section-width: 60%;
+
+    --github-link-text-size: 30px;
+    --github-link-icon-size: 30px;
+}
+
 html, body{
     margin: 0;
     padding: 0;
 }
 
+/* Header Stylinh */
 header{
     margin: 0;
 }
 
 .header-title{
+    font-size: var(--website-title-size);
     text-align: center;
-    color: white;
-    background-color: aqua;
-    margin: 0;
+    padding: 20px 0px;
+    margin: 0px 0 0 0;
 }
 
 .header-pagination{
     display: flex;
     align-items: center;
-    width: 100%;
+
+    width: var(--prediction-section-width);
+    margin: var(--pagination-margin) auto;
 }
 
 .header-pagination-prev,
@@ -28,52 +59,153 @@ header{
 
 .header-pagination-prev{
     text-align: left;
+    padding-left: var(--pagination-button-inset);
 }
 
 .header-pagination-date{
+    font-size: var(--pagination-text-size);
     text-align: center;
+    box-sizing: border-box;
 }
 
 .header-pagination-next{
     text-align: right;
+    padding-right: var(--pagination-button-inset);
+}
+
+.header-pagination-prev-date,
+.header-pagination-next-date{
+    width: 48px;
+    height: 48px;
+    padding: 0;
+    border: 0;
+    background-color: #333;
+    cursor: pointer;
 }
 
 .header-pagination-prev-date{
-
+    clip-path: polygon(100% 0, 100% 100%, 0 50%);
 }
 
 .header-pagination-next-date{
-
+    clip-path: polygon(0 0, 100% 50%, 0 100%);
 }
 
 .header-warning-bar{
-
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    text-align: center;
+    background-color: #ffe6e6;
 }
 
 .header-warning{
-
+    color: red;
+    font-weight: bold;
+    font-size: var(--header-warning-text-size);
+    line-height: var(--header-warning-line-height);
 }
 
+/* True Temperature Flex Boxes */
 .main-true-temperatures{
-
+    display: flex;
+    justify-content: center;
+    gap: var(--true-daily-gap);
+    margin: var(--true-daily-margin) 0;
 }
 
-.main-true-daily-high{
-
-}
-
+.main-true-daily-high,
 .main-true-daily-low{
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
 
+    width: 350px;
+    height: 180px;
+    padding: 12px;
+
+    border: 3px solid #333;
+    border-radius: 16px;
+    box-sizing: border-box;
+
+    text-align: center;
 }
 
+.main-true-daily-high h4,
+.main-true-daily-low h4{
+    margin: 0;
+    font-size: var(--true-daily-title-size);
+}
+
+.main-true-daily-high p,
+.main-true-daily-low p{
+    position: relative;
+    top: calc(-1 * var(--true-daily-value-offset));
+    margin: 0;
+    font-size: var(--true-daily-value-size);
+}
+
+/* Model Prediction Tables */
 .prediction-table{
-
+    width: var(--prediction-section-width);
+    table-layout: auto;
+    margin: var(--prediction-table-margin) auto;
+    border-collapse: collapse;
 }
 
-.prediction-table-header{
+.prediction-table th,
+.prediction-table td{
+    padding-left: var(--prediction-table-column-spacing);
+    padding-right: var(--prediction-table-column-spacing);
+    overflow-wrap: anywhere;
+}
 
+.prediction-table-header th{
+    font-size: var(--prediction-table-header-size);
+}
+
+.prediction-table-listing td{
+    font-size: var(--prediction-table-value-size);
+}
+
+.prediction-table-header th:first-child{
+    text-align: left;
+}
+
+.prediction-table-header th:nth-child(2),
+.prediction-table-header th:nth-child(3){
+    text-align: center;
+}
+
+.prediction-table-machine-learning-header th{
+    padding-top: var(--prediction-table-section-gap);
 }
 
 .prediction-table-listing{
+    text-align: left;
+}
 
+.prediction-table-listing td:nth-child(2),
+.prediction-table-listing td:nth-child(3){
+    text-align: center;
+}
+
+footer {
+    width: var(--prediction-section-width);
+    margin-left: auto;
+    margin-right: auto;
+}
+
+.github-link{
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: var(--github-link-text-size);
+}
+
+.github-link svg{
+    width: var(--github-link-icon-size);
+    height: var(--github-link-icon-size);
 }

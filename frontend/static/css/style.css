@@ -1,29 +1,31 @@
 /* General HTML Styling and CSS Variables */
 :root{
-    --website-title-size: 50px;
+    --website-title-size: clamp(28px, 4vw, 50px);
 
-    --header-warning-text-size: 30px;
+    --header-warning-text-size: clamp(16px, 2.5vw, 30px);
     --header-warning-line-height: 1.4;
 
-    --pagination-text-size: 35px;
-    --pagination-button-inset: 0px;
+    --pagination-text-size: clamp(18px, 3vw, 35px);
+    --pagination-item-spacing: 40px;
     --pagination-margin: 30px;
 
-    --true-daily-title-size: 40px;
-    --true-daily-value-size: 40px;
-    --true-daily-gap: 175px;
+    --true-daily-title-size: clamp(20px, 3.5vw, 40px);
+    --true-daily-value-size: clamp(20px, 3.5vw, 40px);
+    --true-daily-gap: clamp(24px, 8vw, 175px);
     --true-daily-margin: 75px;
     --true-daily-value-offset: 30px;
+    --true-daily-width: clamp(180px, 24vw, 350px);
+    --true-daily-height: clamp(180px, 10vw, 250px);
 
-    --prediction-table-column-spacing: 10px;
-    --prediction-table-header-size: 40px;
-    --prediction-table-value-size: 35px;
+    --prediction-table-column-spacing: 20px;
+    --prediction-table-header-size: clamp(16px, 3vw, 40px);
+    --prediction-table-value-size: clamp(14px, 2.5vw, 35px);
     --prediction-table-section-gap: 25px;
     --prediction-table-margin: 30px;
-    --prediction-section-width: 60%;
+    --prediction-section-width: 90%;
 
-    --github-link-text-size: 30px;
-    --github-link-icon-size: 30px;
+    --github-link-text-size: clamp(16px, 2.5vw, 30px);
+    --github-link-icon-size: clamp(24px, 2.5vw, 30px);
 }
 
 html, body{
@@ -42,10 +44,18 @@ header{
     padding: 20px 0px;
     margin: 0px 0 0 0;
 }
+.header-subtitle{
+    font-size: calc(var(--website-title-size)*0.6);
+    text-align: center;
+    padding: 0;
+    margin: 0;
+}
 
 .header-pagination{
     display: flex;
     align-items: center;
+    justify-content: center;
+    gap: var(--pagination-item-spacing);
 
     width: var(--prediction-section-width);
     margin: var(--pagination-margin) auto;
@@ -54,29 +64,34 @@ header{
 .header-pagination-prev,
 .header-pagination-date,
 .header-pagination-next{
-    flex: 1;
+    flex: 0 0 auto;
 }
 
 .header-pagination-prev{
+    width: 1.5em;
+    font-size: var(--pagination-text-size);
     text-align: left;
-    padding-left: var(--pagination-button-inset);
 }
 
 .header-pagination-date{
     font-size: var(--pagination-text-size);
+    height: 1.5em;
     text-align: center;
     box-sizing: border-box;
 }
 
 .header-pagination-next{
+    width: 1.5em;
+    font-size: var(--pagination-text-size);
     text-align: right;
-    padding-right: var(--pagination-button-inset);
 }
 
 .header-pagination-prev-date,
 .header-pagination-next-date{
-    width: 48px;
-    height: 48px;
+    width: 1.5em;
+    height: 1.5em;
+    aspect-ratio: 1;
+    font-size: var(--pagination-text-size);
     padding: 0;
     border: 0;
     background-color: #333;
@@ -122,8 +137,8 @@ header{
     align-items: center;
     justify-content: space-between;
 
-    width: 350px;
-    height: 180px;
+    width: var(--true-daily-width);
+    height: var(--true-daily-height);
     padding: 12px;
 
     border: 3px solid #333;
@@ -208,4 +223,38 @@ footer {
 .github-link svg{
     width: var(--github-link-icon-size);
     height: var(--github-link-icon-size);
+}
+
+@media (max-width: 600px) and (orientation: portrait){
+    footer{
+        text-align: center;
+    }
+
+    .prediction-table{
+        font-size: 15pt;
+        width: max-content;
+        max-width: 100%;
+        table-layout: auto;
+        margin-bottom: 0px;
+    }
+
+    .header-pagination{
+        margin: calc(var(--pagination-margin) * 0.125) auto;
+    }
+
+    .main-true-temperatures{
+        flex-direction: column;
+        align-items: center;
+        margin: calc(var(--true-daily-margin) * 0.25) 0;
+    }
+
+    .main-true-daily-high,
+    .main-true-daily-low{
+        height: calc(var(--true-daily-height) * 0.5);
+    }
+
+    .main-true-daily-high p,
+    .main-true-daily-low p{
+        top: 0;
+    }
 }

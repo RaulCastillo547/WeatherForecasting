@@ -9,34 +9,40 @@
 <body>
     <!-- Date Scrolling -->
     <header>
-        <h1>ML Weather Prediction on TPA</h1>
-        <div>
-            {% if min_date is not none and min_date < date %}
-                <a href="{{url_for('prediction_page_for_date', date=prev_date)}}"><button>Prev. Date</button></a>
-            {% endif %}
-            <span>{{date}}</span>
-            {% if max_date is not none and date < max_date %}
-                <a href="{{url_for('prediction_page_for_date', date=next_date)}}"><button>Next. Date</button></a>
-            {% endif %}
+        <h1 class="header-title">ML Weather Prediction on TPA</h1>
+        <div class="header-pagination">
+            <div class="header-pagination-prev">
+                {% if min_date is not none and min_date < date %}
+                    <a href="{{url_for('prediction_page_for_date', date=prev_date)}}"><button class="header-pagination-prev-date">Prev. Date</button></a>
+                {% endif %}
+            </div>
+            <span class="header-pagination-date">{{date}}</span>
+            <div class="header-pagination-next">
+                {% if max_date is not none and date < max_date %}
+                    <a href="{{url_for('prediction_page_for_date', date=next_date)}}"><button class="header-pagination-next-date">Next. Date</button></a>
+                {% endif %}
+            </div>
         </div>
-        <ul>
-            {% for warning in warnings %}
-                <li>{{ warning }}</li>
-            {% endfor %}
-        </ul>
+        {% if warnings %}
+            <ul class="header-warning-bar">
+                {% for warning in warnings %}
+                    <li class="header-warning">{{ warning }}</li>
+                {% endfor %}
+            </ul>
+        {% endif %}
     </header>
 
     <main>
         <!-- True Weather Values -->
-        <div>
-           <div>
+        <div class="main-true-temperatures">
+           <div class="main-true-daily-high">
                 {% if true_temperatures["tmax"] is not none %}
                     {{"%.2f℉"|format(true_temperatures["tmax"])}}
                 {% else %}
                     --℉
                 {% endif %}
            </div>
-           <div>
+           <div class="main-true-daily-low">
                 {% if true_temperatures["tmin"] is not none %}
                     {{"%.2f℉"|format(true_temperatures["tmin"])}}
                 {% else %}
@@ -46,13 +52,13 @@
         </div>
 
         <!-- Model Predictions -->
-        <table>
-            <tr>
+        <table class="prediction-table">
+            <tr class="prediction-table-header">
                 <th>Baseline Models</th>
                 <td>Daily Max (&Delta;)</td>
                 <td>Daily Min (&Delta;)</td>
             </tr>
-            <tr>
+            <tr class="prediction-table-listing">
                 <td>Climatological</td>
                 <td>
                     {% if predicted_temperatures["climatological"]["tmax"] is not none %}
@@ -81,7 +87,7 @@
                     {% endif %}
                 </td>
             </tr>
-            <tr>
+            <tr class="prediction-table-listing">
                 <td>Persistence</td>
                 <td>
                     {% if predicted_temperatures["persistence"]["tmax"] is not none %}
@@ -111,14 +117,16 @@
                 </td>
             </tr>
         </table>
+
         <br>
-        <table>
-            <tr>
+
+        <table class="prediction-table">
+            <tr class="prediction-table-header">
                 <th>Machine Learning Models</th>
                 <td>Daily Max (&Delta;)</td>
                 <td>Daily Min (&Delta;)</td>
             </tr>
-            <tr>
+            <tr class="prediction-table-listing">
                 <td>Linear</td>
                 <td>
                     {% if predicted_temperatures["linear"]["tmax"] is not none %}
@@ -147,7 +155,7 @@
                     {% endif %}
                 </td>
             </tr>
-            <tr>
+            <tr class="prediction-table-listing">
                 <td>XGBoost</td>
                 <td>
                     {% if predicted_temperatures["xgboost"]["tmax"] is not none %}
@@ -176,7 +184,7 @@
                     {% endif %}
                 </td>
             </tr>
-            <tr>
+            <tr class="prediction-table-listing">
                 <td>LSTM</td>
                 <td>
                     {% if predicted_temperatures["lstm"]["tmax"] is not none %}

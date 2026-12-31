@@ -1,0 +1,79 @@
+html, body{
+    margin: 0;
+    padding: 0;
+}
+
+header{
+    margin: 0;
+}
+
+.header-title{
+    text-align: center;
+    color: white;
+    background-color: aqua;
+    margin: 0;
+}
+
+.header-pagination{
+    display: flex;
+    align-items: center;
+    width: 100%;
+}
+
+.header-pagination-prev,
+.header-pagination-date,
+.header-pagination-next{
+    flex: 1;
+}
+
+.header-pagination-prev{
+    text-align: left;
+}
+
+.header-pagination-date{
+    text-align: center;
+}
+
+.header-pagination-next{
+    text-align: right;
+}
+
+.header-pagination-prev-date{
+
+}
+
+.header-pagination-next-date{
+
+}
+
+.header-warning-bar{
+
+}
+
+.header-warning{
+
+}
+
+.main-true-temperatures{
+
+}
+
+.main-true-daily-high{
+
+}
+
+.main-true-daily-low{
+
+}
+
+.prediction-table{
+
+}
+
+.prediction-table-header{
+
+}
+
+.prediction-table-listing{
+
+}

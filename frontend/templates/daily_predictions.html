@@ -3,10 +3,213 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Document</title>
+    <title>Weather for {{date}}</title>
+    <link rel="stylesheet" href="{{ url_for('static', path='/css/style.css') }}">
 </head>
 <body>
-    <h1>Hello World!!!!!</h1>
-    <p>This is the start of something great!!!</p>
+    <!-- Date Scrolling -->
+    <header>
+        <h1>ML Weather Prediction on TPA</h1>
+        <div>
+            {% if min_date is not none and min_date < date %}
+                <a href="{{url_for('prediction_page_for_date', date=prev_date)}}"><button>Prev. Date</button></a>
+            {% endif %}
+            <span>{{date}}</span>
+            {% if max_date is not none and date < max_date %}
+                <a href="{{url_for('prediction_page_for_date', date=next_date)}}"><button>Next. Date</button></a>
+            {% endif %}
+        </div>
+        <ul>
+            {% for warning in warnings %}
+                <li>{{ warning }}</li>
+            {% endfor %}
+        </ul>
+    </header>
+
+    <main>
+        <!-- True Weather Values -->
+        <div>
+           <div>
+                {% if true_temperatures["tmax"] is not none %}
+                    {{"%.2f℉"|format(true_temperatures["tmax"])}}
+                {% else %}
+                    --℉
+                {% endif %}
+           </div>
+           <div>
+                {% if true_temperatures["tmin"] is not none %}
+                    {{"%.2f℉"|format(true_temperatures["tmin"])}}
+                {% else %}
+                    --℉
+                {% endif %}
+           </div>
+        </div>
+
+        <!-- Model Predictions -->
+        <table>
+            <tr>
+                <th>Baseline Models</th>
+                <td>Daily Max (&Delta;)</td>
+                <td>Daily Min (&Delta;)</td>
+            </tr>
+            <tr>
+                <td>Climatological</td>
+                <td>
+                    {% if predicted_temperatures["climatological"]["tmax"] is not none %}
+                        {{"%.2f℉"|format(predicted_temperatures["climatological"]["tmax"])}}
+                    {% else %}
+                        --℉
+                    {% endif %}
+
+                    {% if predicted_temperatures["climatological"]["tmax"] is not none and true_temperatures["tmax"] is not none %}
+                        ({{"%+.2f℉"|format(predicted_temperatures["climatological"]["tmax"] - true_temperatures["tmax"])}})
+                    {% else %}
+                        (--℉)
+                    {% endif %}
+                </td>
+                <td>
+                    {% if predicted_temperatures["climatological"]["tmin"] is not none %}
+                        {{"%.2f℉"|format(predicted_temperatures["climatological"]["tmin"])}}
+                    {% else %}
+                        --℉
+                    {% endif %}
+
+                    {% if predicted_temperatures["climatological"]["tmin"] is not none and true_temperatures["tmin"] is not none %}
+                        ({{"%+.2f℉"|format(predicted_temperatures["climatological"]["tmin"] - true_temperatures["tmin"])}})
+                    {% else %}
+                        (--℉)
+                    {% endif %}
+                </td>
+            </tr>
+            <tr>
+                <td>Persistence</td>
+                <td>
+                    {% if predicted_temperatures["persistence"]["tmax"] is not none %}
+                        {{"%.2f℉"|format(predicted_temperatures["persistence"]["tmax"])}}
+                    {% else %}
+                        --℉
+                    {% endif %}
+
+                    {% if predicted_temperatures["persistence"]["tmax"] is not none and true_temperatures["tmax"] is not none %}
+                        ({{"%+.2f℉"|format(predicted_temperatures["persistence"]["tmax"] - true_temperatures["tmax"])}})
+                    {% else %}
+                        (--℉)
+                    {% endif %}
+                </td>
+                <td>
+                    {% if predicted_temperatures["persistence"]["tmin"] is not none %}
+                        {{"%.2f℉"|format(predicted_temperatures["persistence"]["tmin"])}}
+                    {% else %}
+                        --℉
+                    {% endif %}
+
+                    {% if predicted_temperatures["persistence"]["tmin"] is not none and true_temperatures["tmin"] is not none %}
+                        ({{"%+.2f℉"|format(predicted_temperatures["persistence"]["tmin"] - true_temperatures["tmin"])}})
+                    {% else %}
+                        (--℉)
+                    {% endif %}
+                </td>
+            </tr>
+        </table>
+        <br>
+        <table>
+            <tr>
+                <th>Machine Learning Models</th>
+                <td>Daily Max (&Delta;)</td>
+                <td>Daily Min (&Delta;)</td>
+            </tr>
+            <tr>
+                <td>Linear</td>
+                <td>
+                    {% if predicted_temperatures["linear"]["tmax"] is not none %}
+                        {{"%.2f℉"|format(predicted_temperatures["linear"]["tmax"])}}
+                    {% else %}
+                        --℉
+                    {% endif %}
+
+                    {% if predicted_temperatures["linear"]["tmax"] is not none and true_temperatures["tmax"] is not none %}
+                        ({{"%+.2f℉"|format(predicted_temperatures["linear"]["tmax"] - true_temperatures["tmax"])}})
+                    {% else %}
+                        (--℉)
+                    {% endif %}
+                </td>
+                <td>
+                    {% if predicted_temperatures["linear"]["tmin"] is not none %}
+                        {{"%.2f℉"|format(predicted_temperatures["linear"]["tmin"])}}
+                    {% else %}
+                        --℉
+                    {% endif %}
+
+                    {% if predicted_temperatures["linear"]["tmin"] is not none and true_temperatures["tmin"] is not none %}
+                        ({{"%+.2f℉"|format(predicted_temperatures["linear"]["tmin"] - true_temperatures["tmin"])}})
+                    {% else %}
+                        (--℉)
+                    {% endif %}
+                </td>
+            </tr>
+            <tr>
+                <td>XGBoost</td>
+                <td>
+                    {% if predicted_temperatures["xgboost"]["tmax"] is not none %}
+                        {{"%.2f℉"|format(predicted_temperatures["xgboost"]["tmax"])}}
+                    {% else %}
+                        --℉
+                    {% endif %}
+
+                    {% if predicted_temperatures["xgboost"]["tmax"] is not none and true_temperatures["tmax"] is not none %}
+                        ({{"%+.2f℉"|format(predicted_temperatures["xgboost"]["tmax"] - true_temperatures["tmax"])}})
+                    {% else %}
+                        (--℉)
+                    {% endif %}
+                </td>
+                <td>
+                    {% if predicted_temperatures["xgboost"]["tmin"] is not none %}
+                        {{"%.2f℉"|format(predicted_temperatures["xgboost"]["tmin"])}}
+                    {% else %}
+                        --℉
+                    {% endif %}
+
+                    {% if predicted_temperatures["xgboost"]["tmin"] is not none and true_temperatures["tmin"] is not none %}
+                        ({{"%+.2f℉"|format(predicted_temperatures["xgboost"]["tmin"] - true_temperatures["tmin"])}})
+                    {% else %}
+                        (--℉)
+                    {% endif %}
+                </td>
+            </tr>
+            <tr>
+                <td>LSTM</td>
+                <td>
+                    {% if predicted_temperatures["lstm"]["tmax"] is not none %}
+                        {{"%.2f℉"|format(predicted_temperatures["lstm"]["tmax"])}}
+                    {% else %}
+                        --℉
+                    {% endif %}
+
+                    {% if predicted_temperatures["lstm"]["tmax"] is not none and true_temperatures["tmax"] is not none %}
+                        ({{"%+.2f℉"|format(predicted_temperatures["lstm"]["tmax"] - true_temperatures["tmax"])}})
+                    {% else %}
+                        (--℉)
+                    {% endif %}
+                </td>
+                <td>
+                    {% if predicted_temperatures["lstm"]["tmin"] is not none %}
+                        {{"%.2f℉"|format(predicted_temperatures["lstm"]["tmin"])}}
+                    {% else %}
+                        --℉
+                    {% endif %}
+
+                    {% if predicted_temperatures["lstm"]["tmin"] is not none and true_temperatures["tmin"] is not none %}
+                        ({{"%+.2f℉"|format(predicted_temperatures["lstm"]["tmin"] - true_temperatures["tmin"])}})
+                    {% else %}
+                        (--℉)
+                    {% endif %}
+                </td>
+            </tr>
+        </table>
+    </main>
+    <br>
+    <footer>
+        Github Info
+    </footer>
 </body>
 </html>

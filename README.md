@@ -1,57 +1,70 @@
-# Weather Forecasting in Tampa International Airport (TPA)
-This project aims to create an ml-backed weather app that provides users predictions for a day's high and low temperatures from machine learning models. Everyday, an ETL pipeline will serve machine learning models weather data from the past 6 days and log both the inputs and the models' predicted daily high and low temperatures in a PostgreSQL database on Supabase. A frontend based in FastAPI will then display to users' the models' predictions for a given day.
+# Weather Forecasting for Tampa International Airport (TPA)
+![Image of Application](img/website_photo.png)
+
+An end-to-end ML project focused on training and deploying baseline and ml models for predicting daily high and low temperatures. 
+
+There are three parts: 
+- An EDA Analysis to define a level of expectation for future model performance in deployment
+- A daily running ETL Github Actions Workflow that loads daily predictions into a PostgreSQL database on Supabase
+- A FastAPI backend defining endpoints and a frontend for showing model predictions
 
 ## Project Overview
-### Goal
-The project's development is split into three main stages:
-- **Exploratory Data Analysis & Model Training:** Analyze bulk historical weather data from Tampa International Airport (TPA) to identify important features for predicting daily high and low temperatures. The data will then be used to train a series of baseline and ml models for daily high and low temperature prediction
-- **Data Engineering:** Create an ETL pipeline that collects recent temperature data from TPA and uses the previously defined models to create predictions for the current day's daily high and low temperatures. The etl pipeline script will run daily, logging both predictions and input data being stored in a PostgreSQL databases.
-- **Web Development:** Create and deploy a web application that enables users to view daily temperature predictions made throughout 2027.
-
-This project came out of a desire to practice "going beyond the jupyter notebook". I wanted to actually use the models I have trained in a deployed setting in addition to touch on skills related to Data Engineering (with ETL) and Software Engineering (with web development).
-
-Currently, I have wrapped up model training and the recurring ETL pipeline. I will now begin work on a FastAPI application that enables users to scroll through model predictions.
 
 ### Data Sources
 This project makes use of two main data sources:
 1. `data/raw/GHCND_1980_to_2026.csv`: A csv file collected from NOAA's GHCNd database. Contains daily weather data from TPA from 1/1/1980-10/18/2026. Only the data from 1980-2025 was used during model training.
 2. [NOAA's weather.gov API](https://api.weather.gov/): A REST API offered by NOAA that provides realtime access to recent weather readings at TPA.
 
+### Application Architecture
+
+![Application Architecture](img/system_diagram.svg)
+
 ### File Structure
 
 ```text
 WeatherPrediction/
-├── README.md
-├── artifacts/                          # Latest production models and final training metrics
-├── data/
-│   ├── api_exploration/                # Contains sample API data back when I sampled various APIs
-│   └── raw/                            # Contains GHCND data used in training
+├── artifacts/                              # Latest production models and final training metrics
+├── data/ 
+│   ├── api_exploration/                    # Sample API data back when I sampled various APIs
+│   └── raw/                                # GHCND data used in training
+├── frontend/
+│   ├── static/                             # Static css and svg files used for the frontend
+│   └── templates/                          # Jinja HTML Templates
 ├── notebooks/
-│   ├── data_analysis.ipynb             # Exploratory data analysis of GHCND
+│   ├── data_analysis.ipynb                 # EDA of initial GHCND data
 │   ├── figures/
-│   │   ├── baseline_plots/             # Contains plots showcasing % improvement from baselines
-│   │   ├── metric_plots/               # Contains barplots for RMSE, MAE, and ME metrics
-│   │   ├── prediction_plots/           # Contains time series plots of model performance
-│   │   └── tree_plots/                 # Contains plots summarizing XGBoost model's performance
-│   ├── model_baseline_training.ipynb   # Performs an analysis of different baselines and ml models
-│   └── utils.py                        # Utilities for model_baseline_training.ipynb
-├── pyproject.toml
-├── requirements.txt
+│   │   ├── baseline_plots/                 # Plots showcasing % improvement from baselines
+│   │   ├── metric_plots/                   # Barplots for RMSE, MAE, and ME metrics
+│   │   ├── prediction_plots/               # Time series plots of model performance
+│   │   └── tree_plots/                     # Plots summarizing XGBoost model's performance
+│   ├── model_baseline_training.ipynb       # Train/val/test analysis of model
+│   └── utils.py
 ├── src
 │   └── weather_forecasting/
 │       ├── __init__.py
-│       ├── db/
+│       ├── app/                            # Defines endpoints and schemas for fastapi backend
 │       │   ├── __init__.py
-│       │   ├── database_models.py      # SQLAlchemy database schemas
-│       │   ├── init_db.py              # Contains code for database CLI commands
-│       │   └── session.py              # Defines LocalSession object
-│       ├── etl/
+│       │   ├── app.py
+│       │   ├── dependencies.py
+│       │   ├── main.py
+│       │   ├── routers/
+│       │   └── schemas.py
+│       ├── db/                             # Defines database schema a session factories
 │       │   ├── __init__.py
-│       │   ├── model_wrappers.py       # Defines classes used to run AI models with ETL data
-│       │   └── pipeline.py             # Defines code for etl pipeline
-│       └── model_training/
+│       │   ├── async_session.py
+│       │   ├── database_models.py
+│       │   ├── init_db.py
+│       │   └── session.py
+│       ├── etl/                            # Defines etl pipeline code (run daily via GitHub Actions)
+│       │   ├── __init__.py
+│       │   ├── model_wrappers.py
+│       │   └── pipeline.py
+│       └── model_training/                 # Defines code for training models
 │           ├── __init__.py
-│           └── train_models.py         # Trains models for predictions using entire 1980-2025 data
+│           └── train_models.py
+├── README.md
+├── pyproject.toml
+├── requirements.txt
 └── uv.lock
 ```
 
@@ -115,19 +128,6 @@ Below are some plots highlighting the most important results of model training. 
 
 ![2025 Performance](notebooks/figures/prediction_plots/test_2025_model_predictions.png)
 
-## ETL
-
-The ETL pipeline is defined within `src/weather_forecasting/etl/pipeline.py` and operated in a Github Actions cron job. Everyday, an etl workflow gathers daily high and low temperature values from the last 6 days via the `weather.gov` API and serves those inputs into machine learning models. 
-
-Data gathered is logged into a PostgreSQL database hosted on Supabase, with input data being logged into a `noaa_inputs` table, model predictions being logged into a `model_predictions` table, and the tmax/tmin values for previous days being stored within a `actual_weather` table.
-
-NOAA's weather.gov API does not directly output daily aggregate measurements; it instead provides a series of single timepoint weather measurements. Gathering daily high and low temperature data for the past 6 days means aggregating these individual datapoints into max and min values. One point of concern I notice stems from the importance of datapoint spread, as points clustered in the daytime will miss the lows of nightime, and points clustered in the nighttime will miss the highs of daytime. Thus, as a data quality check, I will also log the amount of points found throughout the day (6:00 AM EST to 6:00 PM EST) and night (12:00 AM EST to 6:00 AM EST and 6:00 PM EST to 12:00 AM EST). If no points are found during a day, TMAX is defaulted to -9999, TMIN is defaulted to 9999, day_count is defaulted to 0, and night_count is defaulted to 0.
-
-Further tweaks to the ETL pipeline will be made overtime as I see how the API works over long stretches of time. I am specifically keen on understanding how the API operates (or fails) when TPA's weather station is down before adding more data quality checks.
-
-## Backend
-- This section is work in progress
-
 ## Setup / Scripts
 ### Setting Up Local Environment
 This project requires Python 3.14 or later. The recommend setup uses `uv`:
@@ -142,7 +142,9 @@ python -m venv .venv
 python -m pip install -r requirements.txt
 ```
 
-This repository was made with PostgreSQL in mind; other versions of SQL might work, but there is no guarantee. For local hosting, `.env` file must be made to hold the database url in a `DATABASE_URL` environment variable.
+This repository was made with PostgreSQL in mind; other versions of SQL might work, but there is no guarantee.
+
+For local hosting, `.env` file must be made based on the provided `.env.example`.
 
 ### Reproducing Production Training Results
 This repository offers a python-based cli command for retraining production models. This won't be used during deployment, but is provided for replicability
@@ -192,8 +194,26 @@ To start the etl pipeline script for today, run:
 uv run run_pipeline
 ```
 
-Without uv, running `run_pipeline` alone should work as long as you setup and enter the right python venv.
+Without uv, run within an appropriate venv:
+```
+run_pipeline
+```
 
 Running the pipeline will collect and process predictions for the current day. If a table has already logged predictions or inputs for the current day, data will not be replaced until it is manually deleted.
 
 It is recommended that you start the etl command sometime after 6:00 AM EST. This is because NOAA's weather API is sometimes 5-6 hours behind the current time.
+
+### Running Backend
+To start the FastAPI Backend, run:
+```
+uv run init_backend
+```
+
+Without uv, run within an appropriate venv:
+```
+init_backend
+```
+
+With the backend running on a console, the console should provide you the appropriate link (typically http://localhost:8000 works).
+
+http://localhost:8000 reroutes to a frontend displaying the latest predictions; for more information on other endpoints, lookup http://localhost:8000/docs.

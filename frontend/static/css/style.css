@@ -1,28 +1,33 @@
+@import url('https://fonts.googleapis.com/css2?family=Google+Sans+Flex:opsz@1..144&family=Google+Sans:ital,opsz,wght@0,17..18,400..700;1,17..18,400..700&family=Poppins:ital,wght@0,100;0,200;0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,100;1,200;1,300;1,400;1,500;1,600;1,700;1,800;1,900&display=swap');
+
 /* General HTML Styling and CSS Variables */
 :root{
-    --website-title-size: clamp(28px, 4vw, 50px);
+    --placeholder-display-font: "Google Sans", "Segoe UI", sans-serif;
+    --placeholder-body-font: "Google Sans", "Segoe UI", sans-serif;
+
+    --website-title-size: clamp(24px, 3vw, 28px);
 
     --header-warning-text-size: clamp(16px, 2.5vw, 30px);
     --header-warning-line-height: 1.4;
 
-    --pagination-text-size: clamp(18px, 3vw, 35px);
-    --pagination-item-spacing: 40px;
-    --pagination-margin: 30px;
+    --pagination-text-size: clamp(16px, 2vw, 20px);
+    --pagination-item-spacing: 20px;
+    --pagination-margin: 18px;
 
-    --true-daily-title-size: clamp(20px, 3.5vw, 40px);
-    --true-daily-value-size: clamp(20px, 3.5vw, 40px);
-    --true-daily-gap: clamp(24px, 8vw, 175px);
-    --true-daily-margin: 75px;
-    --true-daily-value-offset: 30px;
-    --true-daily-width: clamp(180px, 24vw, 350px);
-    --true-daily-height: clamp(180px, 10vw, 250px);
+    --true-daily-title-size: clamp(14px, 2vw, 18px);
+    --true-daily-value-size: clamp(24px, 3vw, 32px);
+    --true-daily-gap: clamp(16px, 2vw, 24px);
+    --true-daily-margin: 44px;
+    --true-daily-value-offset: 10px;
+    --true-daily-width: clamp(260px, 44vw, 394px);
+    --true-daily-height: clamp(120px, 17vw, 145px);
 
     --prediction-table-column-spacing: 20px;
-    --prediction-table-header-size: clamp(16px, 3vw, 40px);
-    --prediction-table-value-size: clamp(14px, 2.5vw, 35px);
-    --prediction-table-section-gap: 25px;
-    --prediction-table-margin: 30px;
-    --prediction-section-width: 90%;
+    --prediction-table-header-size: clamp(16px, 2vw, 20px);
+    --prediction-table-value-size: clamp(14px, 1.8vw, 16px);
+    --prediction-table-section-gap: 24px;
+    --prediction-table-margin: 20px;
+    --prediction-section-width: 94%;
 
     --github-link-text-size: clamp(16px, 2.5vw, 30px);
     --github-link-icon-size: clamp(24px, 2.5vw, 30px);
@@ -31,9 +36,12 @@
 html, body{
     margin: 0;
     padding: 0;
+    color: #183153;
+    background: #F4F8FC;
+    font-family: var(--placeholder-body-font);
 }
 
-/* Header Stylinh */
+/* Header Styling */
 header{
     margin: 0;
 }
@@ -41,14 +49,18 @@ header{
 .header-title{
     font-size: var(--website-title-size);
     text-align: center;
-    padding: 20px 0px;
-    margin: 0px 0 0 0;
+    font-family: var(--placeholder-display-font);
+    font-weight: 700;
+    padding: 24px 0 4px;
+    margin: 0;
 }
 .header-subtitle{
     font-size: calc(var(--website-title-size)*0.6);
     text-align: center;
+    font-weight: 400;
+    color: #6b7d9a;
     padding: 0;
-    margin: 0;
+    margin: 4px 0 0;
 }
 
 .header-pagination{
@@ -78,6 +90,11 @@ header{
     height: 1.5em;
     text-align: center;
     box-sizing: border-box;
+    color: #183153;
+    background: #ffffff;
+    border: 1px solid #aebcf1;
+    border-radius: 999px;
+    padding: 4px 14px;
 }
 
 .header-pagination-next{
@@ -94,7 +111,7 @@ header{
     font-size: var(--pagination-text-size);
     padding: 0;
     border: 0;
-    background-color: #333;
+    background-color: #2f66e8;
     cursor: pointer;
 }
 
@@ -127,7 +144,7 @@ header{
     display: flex;
     justify-content: center;
     gap: var(--true-daily-gap);
-    margin: var(--true-daily-margin) 0;
+    margin: 44px 0 34px;
 }
 
 .main-true-daily-high,
@@ -141,17 +158,46 @@ header{
     height: var(--true-daily-height);
     padding: 12px;
 
-    border: 3px solid #333;
-    border-radius: 16px;
+    border: 2px solid #f2d9ba;
+    border-radius: 42px;
     box-sizing: border-box;
-
+    background: #fffaf5;
     text-align: center;
+}
+
+.main-true-daily-low{
+    border-color: #b9c9fb;
+    background: #f6f9ff;
 }
 
 .main-true-daily-high h4,
 .main-true-daily-low h4{
     margin: 0;
     font-size: var(--true-daily-title-size);
+    font-weight: 500;
+}
+
+.main-true-daily-high h4{
+    color: #cc6a00;
+}
+
+.main-true-daily-low h4{
+    color: #2457d6;
+}
+
+.temperature-icon{
+    display: inline-block;
+    margin-right: 8px;
+    font-size: 0.75em;
+    vertical-align: middle;
+}
+
+.temperature-icon-high{
+    color: #ff8a00;
+}
+
+.temperature-icon-low{
+    color: #2f66e8;
 }
 
 .main-true-daily-high p,
@@ -160,14 +206,33 @@ header{
     top: calc(-1 * var(--true-daily-value-offset));
     margin: 0;
     font-size: var(--true-daily-value-size);
+    font-weight: 700;
+}
+
+.main-true-daily-high p{
+    color: #a84f2d;
+}
+
+.main-true-daily-low p{
+    color: #2457d6;
 }
 
 /* Model Prediction Tables */
+.prediction-table-div{
+    background-color: #ffffff;
+    border: none;
+    border-radius: 10px;
+    margin: auto 10px;
+    padding: 12px 2px;
+}
+
 .prediction-table{
     width: var(--prediction-section-width);
     table-layout: auto;
     margin: var(--prediction-table-margin) auto;
     border-collapse: collapse;
+    border: none;
+    color: #183153;
 }
 
 .prediction-table th,
@@ -175,6 +240,17 @@ header{
     padding-left: var(--prediction-table-column-spacing);
     padding-right: var(--prediction-table-column-spacing);
     overflow-wrap: anywhere;
+}
+
+.prediction-table th,
+.prediction-table td{
+    border-bottom: 1px solid #e2e8f2;
+    padding-top: 10px;
+    padding-bottom: 10px;
+}
+
+.prediction-table-header th{
+    border-bottom: 1px solid #dfe7f3;
 }
 
 .prediction-table-header th{
@@ -194,6 +270,21 @@ header{
     text-align: center;
 }
 
+.prediction-table-section-title th{
+    border-bottom: 0;
+    padding-bottom: 12px;
+    text-align: left;
+}
+
+.prediction-table-section-title th[colspan="3"]{
+    width: 100%;
+}
+
+.prediction-table-column-header th{
+    color: #647795;
+    font-weight: 400;
+}
+
 .prediction-table-machine-learning-header th{
     padding-top: var(--prediction-table-section-gap);
 }
@@ -205,6 +296,14 @@ header{
 .prediction-table-listing td:nth-child(2),
 .prediction-table-listing td:nth-child(3){
     text-align: center;
+}
+
+.prediction-table-listing td:nth-child(2){
+    color: #d66a00;
+}
+
+.prediction-table-listing td:nth-child(3){
+    color: #2457d6;
 }
 
 footer {

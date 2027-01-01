@@ -14,6 +14,7 @@ dependencies = [
     "arrow==1.4.0",
     "asttokens==3.0.2",
     "async-lru==2.4.0",
+    "asyncpg>=0.32.0",
     "attrs==26.1.0",
     "babel==2.18.0",
     "beautifulsoup4==4.15.0",
@@ -29,6 +30,7 @@ dependencies = [
     "debugpy==1.8.22",
     "defusedxml==0.7.1",
     "executing==2.3.0",
+    "fastapi[standard]>=0.168.5",
     "fastjsonschema==2.22.2",
     "filelock==4.2.4",
     "fonttools==4.67.0",
@@ -91,6 +93,7 @@ dependencies = [
     "psycopg[binary]>=3.3.9",
     "pure-eval==0.2.4",
     "pycparser==3.12",
+    "pydantic>=2.14.4",
     "pygments==2.21.0",
     "pyparsing==3.3.3",
     "python-dateutil==3.0.0",
@@ -111,7 +114,7 @@ dependencies = [
     "setuptools==84.2.1",
     "six==1.17.0",
     "soupsieve==3.0.4",
-    "sqlalchemy>=2.1.9",
+    "sqlalchemy[asyncio]>=2.1.9",
     "stack-data==0.6.3",
     "statsmodels==0.15.0",
     "sympy==1.14.0",
@@ -140,6 +143,7 @@ training = "weather_forecasting.model_training:main"
 init_db = "weather_forecasting.db.init_db:init_db"
 reset_db = "weather_forecasting.db.init_db:reset_db"
 run_pipeline = "weather_forecasting.etl.pipeline:run_entire_pipeline"
+init_backend = "weather_forecasting.app.main:run_server"
 
 [build-system]
 requires = ["uv_build>=0.13.9,<0.14.0"]

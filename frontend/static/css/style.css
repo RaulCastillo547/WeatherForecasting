@@ -12,19 +12,20 @@
 
     --pagination-text-size: clamp(16px, 2vw, 20px);
     --pagination-item-spacing: 20px;
-    --pagination-margin: 18px;
+    --pagination-margin: 10px;
 
-    --true-daily-title-size: clamp(14px, 2vw, 18px);
-    --true-daily-value-size: clamp(24px, 3vw, 32px);
+    --true-daily-title-size: clamp(25px, 2vw, 30px);
+    --true-daily-value-size: clamp(25px, 2vw, 30px);
     --true-daily-gap: clamp(16px, 2vw, 24px);
     --true-daily-margin: 44px;
-    --true-daily-value-offset: 10px;
+    --true-daily-value-offset: 2px;
+
     --true-daily-width: clamp(260px, 44vw, 394px);
-    --true-daily-height: clamp(120px, 17vw, 145px);
+    --true-daily-height: clamp(75px, 30vw, 125px);
 
     --prediction-table-column-spacing: 20px;
     --prediction-table-header-size: clamp(16px, 2vw, 20px);
-    --prediction-table-value-size: clamp(14px, 1.8vw, 16px);
+    --prediction-table-value-size: clamp(14px, 1.8vw, 19px);
     --prediction-table-section-gap: 24px;
     --prediction-table-margin: 20px;
     --prediction-section-width: 94%;
@@ -56,11 +57,12 @@ header{
 }
 .header-subtitle{
     font-size: calc(var(--website-title-size)*0.6);
+    width: 70%;
     text-align: center;
     font-weight: 400;
     color: #6b7d9a;
     padding: 0;
-    margin: 4px 0 0;
+    margin: 4px auto auto;
 }
 
 .header-pagination{
@@ -324,7 +326,7 @@ footer {
     height: var(--github-link-icon-size);
 }
 
-@media (max-width: 600px) and (orientation: portrait){
+@media (max-width: 600px){
     footer{
         text-align: center;
     }
@@ -338,7 +340,7 @@ footer {
     }
 
     .header-pagination{
-        margin: calc(var(--pagination-margin) * 0.125) auto;
+        margin: 15px auto;
     }
 
     .main-true-temperatures{
@@ -349,11 +351,27 @@ footer {
 
     .main-true-daily-high,
     .main-true-daily-low{
-        height: calc(var(--true-daily-height) * 0.5);
+        height: 75px;
+        min-height: 75px;
+    }
+
+    .main-true-daily-high h4,
+    .main-true-daily-low h4{
+        font-size: 15px;
     }
 
     .main-true-daily-high p,
     .main-true-daily-low p{
-        top: 0;
+        font-size: 15px;
+    }
+
+    .prediction-table-listing td {
+        font-size: 15px;
+        padding: 10px 1px;
+        text-align: center;
+    }
+
+    .prediction-table-column-header{
+        text-align: center;
     }
 }

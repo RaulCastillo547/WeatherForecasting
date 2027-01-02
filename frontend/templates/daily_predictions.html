@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="stylesheet" href="{{ url_for('static', path='/css/style.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', path='/css/style.css') }}?v=2">
     <title>Weather for {{date}}</title>
 </head>
 <body>
@@ -75,8 +75,8 @@
             </tr>
             <tr class="prediction-table-header prediction-table-column-header">
                 <th>Model</th>
-                <th>High (&Delta; Error)</th>
-                <th>Low (&Delta; Error)</th>
+                <th>High<br>(&Delta; Error)</th>
+                <th>Low<br>(&Delta; Error)</th>
             </tr>
             <tr class="prediction-table-listing">
                 <td>Climatological</td>
@@ -88,9 +88,9 @@
                     {% endif %}
 
                     {% if predicted_temperatures["climatological"]["tmax"] is not none and true_temperatures["tmax"] is not none %}
-                        <span class="prediction-delta">({{"%+.2f"|format(predicted_temperatures["climatological"]["tmax"] - true_temperatures["tmax"])}}&deg;F)</span>
+                        <br><span class="prediction-delta">({{"%+.2f"|format(predicted_temperatures["climatological"]["tmax"] - true_temperatures["tmax"])}}&deg;F)</span>
                     {% else %}
-                        <span class="prediction-delta">(--&deg;F)</span>
+                        <br><span class="prediction-delta">(--&deg;F)</span>
                     {% endif %}
                 </td>
                 <td>
@@ -101,9 +101,9 @@
                     {% endif %}
 
                     {% if predicted_temperatures["climatological"]["tmin"] is not none and true_temperatures["tmin"] is not none %}
-                        <span class="prediction-delta">({{"%+.2f"|format(predicted_temperatures["climatological"]["tmin"] - true_temperatures["tmin"])}}&deg;F)</span>
+                        <br><span class="prediction-delta">({{"%+.2f"|format(predicted_temperatures["climatological"]["tmin"] - true_temperatures["tmin"])}}&deg;F)</span>
                     {% else %}
-                        <span class="prediction-delta">(--&deg;F)</span>
+                        <br><span class="prediction-delta">(--&deg;F)</span>
                     {% endif %}
                 </td>
             </tr>
@@ -117,11 +117,11 @@
                     {% endif %}
 
                     {% if predicted_temperatures["persistence"]["tmax"] is not none and true_temperatures["tmax"] is not none %}
-                        <span class="prediction-delta">({{"%+.2f"|format(predicted_temperatures["persistence"]["tmax"] - true_temperatures["tmax"])}}&deg;F)</span>
+                        <br><span class="prediction-delta">({{"%+.2f"|format(predicted_temperatures["persistence"]["tmax"] - true_temperatures["tmax"])}}&deg;F)</span>
                     {% else %}
-                        <span class="prediction-delta">(--&deg;F)</span>
-                        {% endif %}
-                    </td>
+                        <br><span class="prediction-delta">(--&deg;F)</span>
+                    {% endif %}
+                </td>
                 <td>
                     {% if predicted_temperatures["persistence"]["tmin"] is not none %}
                         {{"%.2f"|format(predicted_temperatures["persistence"]["tmin"])}}&deg;F
@@ -130,9 +130,9 @@
                     {% endif %}
 
                     {% if predicted_temperatures["persistence"]["tmin"] is not none and true_temperatures["tmin"] is not none %}
-                        <span class="prediction-delta">({{"%+.2f"|format(predicted_temperatures["persistence"]["tmin"] - true_temperatures["tmin"])}}&deg;F)</span>
+                        <br><span class="prediction-delta">({{"%+.2f"|format(predicted_temperatures["persistence"]["tmin"] - true_temperatures["tmin"])}}&deg;F)</span>
                     {% else %}
-                        <span class="prediction-delta">(--&deg;F)</span>
+                        <br><span class="prediction-delta">(--&deg;F)</span>
                     {% endif %}
                 </td>
             </tr>
@@ -142,8 +142,8 @@
             </tr>
             <tr class="prediction-table-header prediction-table-column-header">
                 <th>Model</th>
-                <th>High (&Delta; Error)</th>
-                <th>Low (&Delta; Error)</th>
+                <th>High<br>(&Delta; Error)</th>
+                <th>Low<br>(&Delta; Error)</th>
             </tr>
             <tr class="prediction-table-listing">
                 <td>Linear</td>
@@ -155,9 +155,9 @@
                     {% endif %}
 
                     {% if predicted_temperatures["linear"]["tmax"] is not none and true_temperatures["tmax"] is not none %}
-                        <span class="prediction-delta">({{"%+.2f"|format(predicted_temperatures["linear"]["tmax"] - true_temperatures["tmax"])}}&deg;F)</span>
+                        <br><span class="prediction-delta">({{"%+.2f"|format(predicted_temperatures["linear"]["tmax"] - true_temperatures["tmax"])}}&deg;F)</span>
                     {% else %}
-                        <span class="prediction-delta">(--&deg;F)</span>
+                        <br><span class="prediction-delta">(--&deg;F)</span>
                     {% endif %}
                 </td>
                 <td>
@@ -168,9 +168,9 @@
                     {% endif %}
 
                     {% if predicted_temperatures["linear"]["tmin"] is not none and true_temperatures["tmin"] is not none %}
-                        <span class="prediction-delta">({{"%+.2f"|format(predicted_temperatures["linear"]["tmin"] - true_temperatures["tmin"])}}&deg;F)</span>
+                        <br><span class="prediction-delta">({{"%+.2f"|format(predicted_temperatures["linear"]["tmin"] - true_temperatures["tmin"])}}&deg;F)</span>
                     {% else %}
-                        <span class="prediction-delta">(--&deg;F)</span>
+                        <br><span class="prediction-delta">(--&deg;F)</span>
                     {% endif %}
                 </td>
             </tr>
@@ -184,9 +184,9 @@
                     {% endif %}
 
                     {% if predicted_temperatures["xgboost"]["tmax"] is not none and true_temperatures["tmax"] is not none %}
-                        <span class="prediction-delta">({{"%+.2f"|format(predicted_temperatures["xgboost"]["tmax"] - true_temperatures["tmax"])}}&deg;F)</span>
+                        <br><span class="prediction-delta">({{"%+.2f"|format(predicted_temperatures["xgboost"]["tmax"] - true_temperatures["tmax"])}}&deg;F)</span>
                     {% else %}
-                        <span class="prediction-delta">(--&deg;F)</span>
+                        <br><span class="prediction-delta">(--&deg;F)</span>
                     {% endif %}
                 </td>
                 <td>
@@ -197,9 +197,9 @@
                     {% endif %}
 
                     {% if predicted_temperatures["xgboost"]["tmin"] is not none and true_temperatures["tmin"] is not none %}
-                        <span class="prediction-delta">({{"%+.2f"|format(predicted_temperatures["xgboost"]["tmin"] - true_temperatures["tmin"])}}&deg;F)</span>
+                        <br><span class="prediction-delta">({{"%+.2f"|format(predicted_temperatures["xgboost"]["tmin"] - true_temperatures["tmin"])}}&deg;F)</span>
                     {% else %}
-                        <span class="prediction-delta">(--&deg;F)</span>
+                        <br><span class="prediction-delta">(--&deg;F)</span>
                     {% endif %}
                 </td>
             </tr>
@@ -213,9 +213,9 @@
                     {% endif %}
 
                     {% if predicted_temperatures["lstm"]["tmax"] is not none and true_temperatures["tmax"] is not none %}
-                        <span class="prediction-delta">({{"%+.2f"|format(predicted_temperatures["lstm"]["tmax"] - true_temperatures["tmax"])}}&deg;F)</span>
+                        <br><span class="prediction-delta">({{"%+.2f"|format(predicted_temperatures["lstm"]["tmax"] - true_temperatures["tmax"])}}&deg;F)</span>
                     {% else %}
-                        <span class="prediction-delta">(--&deg;F)</span>
+                        <br><span class="prediction-delta">(--&deg;F)</span>
                     {% endif %}
                 </td>
                 <td>
@@ -226,9 +226,9 @@
                     {% endif %}
 
                     {% if predicted_temperatures["lstm"]["tmin"] is not none and true_temperatures["tmin"] is not none %}
-                        <span class="prediction-delta">({{"%+.2f"|format(predicted_temperatures["lstm"]["tmin"] - true_temperatures["tmin"])}}&deg;F)</span>
+                        <br><span class="prediction-delta">({{"%+.2f"|format(predicted_temperatures["lstm"]["tmin"] - true_temperatures["tmin"])}}&deg;F)</span>
                     {% else %}
-                        <span class="prediction-delta">(--&deg;F)</span>
+                        <br><span class="prediction-delta">(--&deg;F)</span>
                     {% endif %}
                 </td>
             </tr>

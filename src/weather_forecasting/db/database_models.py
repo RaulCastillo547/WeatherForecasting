@@ -86,7 +86,7 @@ class ActualWeather(Base):
 
     def __repr__(self):
         return (
-            f"ActualWeather(actual_weather={self.actual_weather_id}, date_est={self.date_est}, log_timestamp_est={self.log_timestamp_est}, tmax={self.tmax}, tmin={self.tmin}, input_id={self.input_id})"
+            f"ActualWeather(actual_weather={self.actual_weather_id}, date_est={self.date_est}, log_timestamp_est={self.log_timestamp_utc}, tmax={self.tmax}, tmin={self.tmin}, input_id={self.input_id})"
         )
 
 # Model Prediction Databases

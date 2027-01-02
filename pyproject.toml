@@ -139,7 +139,9 @@ dependencies = [
 ]
 
 [project.scripts]
-training = "weather_forecasting.model_training:main"
+training_models = "weather_forecasting.model_training:main"
+evaluate_models = "weather_forecasting.model_training.train_models:evaluate_models"
+add_missing_predictions = "weather_forecasting.model_training.train_models:add_in_missing_predictions"
 init_db = "weather_forecasting.db.init_db:init_db"
 reset_db = "weather_forecasting.db.init_db:reset_db"
 run_pipeline = "weather_forecasting.etl.pipeline:run_entire_pipeline"

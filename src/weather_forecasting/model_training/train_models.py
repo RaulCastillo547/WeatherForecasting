@@ -1,515 +1,42 @@
-import numpy as np
-import pandas as pd
+from .dataset_preprocessing import *
+from .training_functions import *
+from .model_wrappers import PersistenceModel, ClimatologicalModel, LinearModel, XGBoostModel, LSTMModel
+from ..db.database_models import ActualWeather, NOAAInputs, ModelPredictions, ModelTypes
+from ..db.session import SessionLocal
 
 import joblib
 
-from sklearn.linear_model import LinearRegression
-from sklearn.metrics import mean_absolute_error, root_mean_squared_error
+from sqlalchemy import select, insert, text
 
-from tensordict import TensorDict
-import torch
-import torch.nn as nn
-import torch.optim as optim
-
-from torch.utils.data import DataLoader, Dataset
-
+import numpy as np
+import pandas as pd
 import xgboost as xgb
 
-from datetime import timedelta, date, datetime
+from datetime import datetime
 import json
 import math
 import os
+import sys
 import random
 
 SAVED_MODEL_PATH = r'./artifacts'
-
-# Seed Information
 SEED = 0
-
-def set_seed(seed=SEED):
-    random.seed(seed)
-    np.random.seed(seed)
-
-    torch.manual_seed(seed)
-    torch.cuda.manual_seed(seed)
-    torch.cuda.manual_seed_all(seed)
-
-    # Makes many operations deterministic
-    torch.backends.cudnn.deterministic = True
-    torch.backends.cudnn.benchmark = False
-
-# LSTM Model
-class WeatherRNN(nn.Module):
-    def __init__(self, RNN_HIDDEN=32, NN_HIDDEN=64):
-        super().__init__()
-        self.rnn = nn.LSTM(input_size=4, hidden_size=RNN_HIDDEN, batch_first=True)
-        self.fc = nn.Sequential(
-            nn.Linear(RNN_HIDDEN + 2, NN_HIDDEN),
-            nn.ReLU(),
-            nn.Linear(NN_HIDDEN, NN_HIDDEN),
-            nn.ReLU(),
-            nn.Linear(NN_HIDDEN, 2)
-        )
-
-    def forward(self, x: TensorDict):
-        _, (rnn_output, _) = self.rnn(x["lag_features"]) # (batch_size, 6, 4) -> (1, batch_size, RNN_HIDDEN)
-        fc_input = torch.concat((rnn_output[-1], x["fourier"]), axis=-1)
-        fc_output = self.fc(fc_input)
-        return fc_output
-
-# Additional Metrics
-def mean_error(true_y:np.ndarray, pred_y:np.ndarray):
-    return (pred_y - true_y).mean(axis=0)
-
-# Dataset Processing
-def persistence_ghcnd_dataset(raw_ghcnd):
-    updated_df = raw_ghcnd.set_index("DATE")[["TMAX", "TMIN"]]
-    updated_df[["TMAX_lag1", "TMIN_lag1"]] = updated_df[["TMAX", "TMIN"]].shift(1)
-    updated_df = updated_df[1:]
-    updated_df.interpolate(method="time", inplace=True)
-    return updated_df
-
-def climatological_ghcnd_dataset(raw_ghcnd):
-    updated_df = raw_ghcnd.set_index("DATE")[["TMAX", "TMIN"]]
-    updated_df.interpolate(method="time", inplace=True)
-    return updated_df
-
-def linear_ghcnd_dataset(raw_ghcnd):
-    updated_df = raw_ghcnd.set_index("DATE")
-
-    # Add Fourier Calendar Values
-    updated_df["DATE_OF_YEAR"] = updated_df.index.map(
-        lambda x: int(x.strftime('%j'))
-    )
-
-    updated_df["FOURIER_SIN"] = updated_df.index.map(
-        lambda x: math.sin(2*math.pi*(int(x.strftime('%j')) - 1)/365)
-    )
-
-    updated_df["FOURIER_COS"] = updated_df.index.map(
-        lambda x: math.cos(2*math.pi*(int(x.strftime('%j')) - 1)/365)
-    )
-
-    # Normalize Temperature
-    updated_df[["TMAX", "TMIN"]] = (updated_df[["TMAX", "TMIN"]] - MEAN_TEMP)/STD_TEMP
-
-    # Creating/Identifying Final Features
-    TEMP_FEATURES = [
-            "TMAX", "TMIN",
-            "TMAX_lag1", "TMIN_lag1", 
-            "TMAX_lag2", "TMIN_lag2", 
-            "TMAX_lag3", "TMIN_lag3", 
-            "TMAX_lag4", "TMIN_lag4", 
-            "TMAX_lag5", "TMIN_lag5",
-            "TMAX_lag6", "TMIN_lag6",
-    ]
-
-    FOURIER_FEATURES = [
-        "FOURIER_SIN", "FOURIER_COS",
-        "FOURIER_SIN_lag1", "FOURIER_COS_lag1",
-        "FOURIER_SIN_lag2", "FOURIER_COS_lag2",
-        "FOURIER_SIN_lag3", "FOURIER_COS_lag3",
-        "FOURIER_SIN_lag4", "FOURIER_COS_lag4",
-        "FOURIER_SIN_lag5", "FOURIER_COS_lag5",
-        "FOURIER_SIN_lag6", "FOURIER_COS_lag6",
-    ]
-
-    updated_df["TMAX_lag1"] = updated_df["TMAX"].shift(1)
-    updated_df["TMIN_lag1"] = updated_df["TMIN"].shift(1)
-    updated_df["FOURIER_SIN_lag1"] = updated_df["FOURIER_SIN"].shift(1)
-    updated_df["FOURIER_COS_lag1"] = updated_df["FOURIER_COS"].shift(1)
-
-    updated_df["TMAX_lag2"] = updated_df["TMAX"].shift(2)
-    updated_df["TMIN_lag2"] = updated_df["TMIN"].shift(2)
-    updated_df["FOURIER_SIN_lag2"] = updated_df["FOURIER_SIN"].shift(2)
-    updated_df["FOURIER_COS_lag2"] = updated_df["FOURIER_COS"].shift(2)
-
-    updated_df["TMAX_lag3"] = updated_df["TMAX"].shift(3)
-    updated_df["TMIN_lag3"] = updated_df["TMIN"].shift(3)
-    updated_df["FOURIER_SIN_lag3"] = updated_df["FOURIER_SIN"].shift(3)
-    updated_df["FOURIER_COS_lag3"] = updated_df["FOURIER_COS"].shift(3)
-
-    updated_df["TMAX_lag4"] = updated_df["TMAX"].shift(4)
-    updated_df["TMIN_lag4"] = updated_df["TMIN"].shift(4)
-    updated_df["FOURIER_SIN_lag4"] = updated_df["FOURIER_SIN"].shift(4)
-    updated_df["FOURIER_COS_lag4"] = updated_df["FOURIER_COS"].shift(4)
-
-    updated_df["TMAX_lag5"] = updated_df["TMAX"].shift(5)
-    updated_df["TMIN_lag5"] = updated_df["TMIN"].shift(5)
-    updated_df["FOURIER_SIN_lag5"] = updated_df["FOURIER_SIN"].shift(5)
-    updated_df["FOURIER_COS_lag5"] = updated_df["FOURIER_COS"].shift(5)
-
-    updated_df["TMAX_lag6"] = updated_df["TMAX"].shift(6)
-    updated_df["TMIN_lag6"] = updated_df["TMIN"].shift(6)
-    updated_df["FOURIER_SIN_lag6"] = updated_df["FOURIER_SIN"].shift(6)
-    updated_df["FOURIER_COS_lag6"] = updated_df["FOURIER_COS"].shift(6)
-
-    # Simplifying Dataset
-    ALL_FEATURES = TEMP_FEATURES + FOURIER_FEATURES
-    updated_df = updated_df[6:][ALL_FEATURES]
-
-    # Interpolate Data
-    updated_df.interpolate(method="time", inplace=True)
-
-    return updated_df
-
-def xgboost_ghcnd_dataset(raw_ghcnd):
-    updated_df = raw_ghcnd.set_index("DATE")
-
-    # Add Fourier Calendar Values
-    updated_df["DATE_OF_YEAR"] = updated_df.index.map(
-        lambda x: int(x.strftime('%j'))
-    )
-
-    updated_df["FOURIER_SIN"] = updated_df.index.map(
-        lambda x: math.sin(2*math.pi*(int(x.strftime('%j')) - 1)/365)
-    )
-
-    updated_df["FOURIER_COS"] = updated_df.index.map(
-        lambda x: math.cos(2*math.pi*(int(x.strftime('%j')) - 1)/365)
-    )
-
-    # Normalize Temperature
-    updated_df[["TMAX", "TMIN"]] = (updated_df[["TMAX", "TMIN"]] - MEAN_TEMP)/STD_TEMP
-    
-    # Creating/Identifying Final Features
-    TEMP_FEATURES = [
-            "TMAX", "TMIN",
-            "TMAX_lag1", "TMIN_lag1", 
-            "TMAX_lag2", "TMIN_lag2", 
-            "TMAX_lag3", "TMIN_lag3", 
-            "TMAX_lag4", "TMIN_lag4", 
-            "TMAX_lag5", "TMIN_lag5",
-            "TMAX_lag6", "TMIN_lag6",
-    ]
-
-    FOURIER_FEATURES = [
-        "DATE_OF_YEAR",
-        "FOURIER_SIN", "FOURIER_COS",
-        "FOURIER_SIN_lag1", "FOURIER_COS_lag1",
-        "FOURIER_SIN_lag2", "FOURIER_COS_lag2",
-        "FOURIER_SIN_lag3", "FOURIER_COS_lag3",
-        "FOURIER_SIN_lag4", "FOURIER_COS_lag4",
-        "FOURIER_SIN_lag5", "FOURIER_COS_lag5",
-        "FOURIER_SIN_lag6", "FOURIER_COS_lag6",
-    ]
-
-    updated_df["TMAX_lag1"] = updated_df["TMAX"].shift(1)
-    updated_df["TMIN_lag1"] = updated_df["TMIN"].shift(1)
-    updated_df["FOURIER_SIN_lag1"] = updated_df["FOURIER_SIN"].shift(1)
-    updated_df["FOURIER_COS_lag1"] = updated_df["FOURIER_COS"].shift(1)
-
-    updated_df["TMAX_lag2"] = updated_df["TMAX"].shift(2)
-    updated_df["TMIN_lag2"] = updated_df["TMIN"].shift(2)
-    updated_df["FOURIER_SIN_lag2"] = updated_df["FOURIER_SIN"].shift(2)
-    updated_df["FOURIER_COS_lag2"] = updated_df["FOURIER_COS"].shift(2)
-
-    updated_df["TMAX_lag3"] = updated_df["TMAX"].shift(3)
-    updated_df["TMIN_lag3"] = updated_df["TMIN"].shift(3)
-    updated_df["FOURIER_SIN_lag3"] = updated_df["FOURIER_SIN"].shift(3)
-    updated_df["FOURIER_COS_lag3"] = updated_df["FOURIER_COS"].shift(3)
-
-    updated_df["TMAX_lag4"] = updated_df["TMAX"].shift(4)
-    updated_df["TMIN_lag4"] = updated_df["TMIN"].shift(4)
-    updated_df["FOURIER_SIN_lag4"] = updated_df["FOURIER_SIN"].shift(4)
-    updated_df["FOURIER_COS_lag4"] = updated_df["FOURIER_COS"].shift(4)
-
-    updated_df["TMAX_lag5"] = updated_df["TMAX"].shift(5)
-    updated_df["TMIN_lag5"] = updated_df["TMIN"].shift(5)
-    updated_df["FOURIER_SIN_lag5"] = updated_df["FOURIER_SIN"].shift(5)
-    updated_df["FOURIER_COS_lag5"] = updated_df["FOURIER_COS"].shift(5)
-
-    updated_df["TMAX_lag6"] = updated_df["TMAX"].shift(6)
-    updated_df["TMIN_lag6"] = updated_df["TMIN"].shift(6)
-    updated_df["FOURIER_SIN_lag6"] = updated_df["FOURIER_SIN"].shift(6)
-    updated_df["FOURIER_COS_lag6"] = updated_df["FOURIER_COS"].shift(6)
-
-    ALL_FEATURES = TEMP_FEATURES + FOURIER_FEATURES
-
-    updated_df = updated_df[6:][ALL_FEATURES]
-    updated_df.interpolate(method="time", inplace=True)
-
-    return updated_df
-
-class RNN_GHCND_Dataset(Dataset):
-    def __init__(self, raw_ghcd):
-        # Get Raw Value
-        self.updated_df = raw_ghcd.copy(deep=True)
-        self.updated_df.set_index("DATE", inplace=True)
-
-        # Normalize Temperature
-        self.updated_df[["TMAX", "TMIN"]] = (self.updated_df[["TMAX", "TMIN"]] - MEAN_TEMP)/STD_TEMP
-
-        # Add Temporal Features
-        self.updated_df["DATE_OF_YEAR"] = self.updated_df.index.map(
-            lambda x: int(x.strftime('%j'))
-        )
-        self.updated_df["FOURIER_SIN"] = self.updated_df.index.map(
-            lambda x: math.sin(2*math.pi*(int(x.strftime('%j')) - 1)/365)
-        )
-        self.updated_df["FOURIER_COS"] = self.updated_df.index.map(
-            lambda x: math.cos(2*math.pi*(int(x.strftime('%j')) - 1)/365)
-        )
-
-        self.processed_df = self.updated_df[["TMAX", "TMIN", "FOURIER_SIN", "FOURIER_COS"]]
-        self.processed_df.interpolate(method="time", inplace=True)
-
-        # Get Lag Features Plus Current Time
-        self.all_lag_features = []
-        self.all_current_fourier = []
-        self.all_target_temps = []
-
-        for index, curr_date in enumerate(self.processed_df.index[6:], 6):
-            self.all_lag_features.append(
-                [
-                    self.processed_df.loc[curr_date - timedelta(days=6), ["TMAX", "TMIN", "FOURIER_SIN", "FOURIER_COS"]].values,
-                    self.processed_df.loc[curr_date - timedelta(days=5), ["TMAX", "TMIN", "FOURIER_SIN", "FOURIER_COS"]].values,
-                    self.processed_df.loc[curr_date - timedelta(days=4), ["TMAX", "TMIN", "FOURIER_SIN", "FOURIER_COS"]].values,
-                    self.processed_df.loc[curr_date - timedelta(days=3), ["TMAX", "TMIN", "FOURIER_SIN", "FOURIER_COS"]].values,
-                    self.processed_df.loc[curr_date - timedelta(days=2), ["TMAX", "TMIN", "FOURIER_SIN", "FOURIER_COS"]].values,
-                    self.processed_df.loc[curr_date - timedelta(days=1), ["TMAX", "TMIN", "FOURIER_SIN", "FOURIER_COS"]].values,
-                ]
-            )
-            self.all_current_fourier.append(
-                self.processed_df.loc[curr_date, ["FOURIER_SIN", "FOURIER_COS"]].values
-            )
-            self.all_target_temps.append(
-                self.processed_df.loc[curr_date, ["TMAX", "TMIN"]].values
-            )
-
-        self.all_lag_features = np.array(self.all_lag_features)
-        self.all_current_fourier = np.array(self.all_current_fourier)
-        self.all_target_temps = np.array(self.all_target_temps)
-
-    def __len__(self):
-        return len(self.all_lag_features)
-
-    def __getitem__(self, idx):
-        return TensorDict(
-            {
-                "lag_features": torch.Tensor(self.all_lag_features[idx]),
-                "fourier": torch.Tensor(self.all_current_fourier[idx]),
-                "target": torch.Tensor(self.all_target_temps[idx])
-            },
-            batch_size=[]
-        )
-
-# Training Models
-def train_persistence(train_df):
-    tmp_df = train_df.copy(deep=True)
-    predicted_df = tmp_df[["TMAX_lag1", "TMIN_lag1"]].rename(columns={"TMAX_lag1": "TMAX", "TMIN_lag1": "TMIN"})
-
-    mae_scores = list(mean_absolute_error(train_df[["TMAX", "TMIN"]].values, predicted_df.values, multioutput="raw_values"))
-    rmse_scores = list(root_mean_squared_error(train_df[["TMAX", "TMIN"]].values, predicted_df.values, multioutput="raw_values"))
-    me_scores = list(mean_error(train_df[["TMAX", "TMIN"]].values, predicted_df.values))
-
-    final_metrics = {
-        'MAE': {"TMAX": mae_scores[0], "TMIN": mae_scores[1]},
-        'RMSE': {"TMAX": rmse_scores[0], "TMIN": rmse_scores[1]},
-        'ME': {"TMAX": me_scores[0], "TMIN": me_scores[1]},
-    }
-
-    return final_metrics
-
-
-def train_climatological(train_df):
-    tmp_df = train_df.copy(deep=True)
-    tmp_df["DATE_OF_YEAR"] = train_df.index.strftime('%j').astype(int)
-    climatological_model = tmp_df.groupby(by="DATE_OF_YEAR")[["TMAX", "TMIN"]].mean()
-
-    os.makedirs(os.path.join(SAVED_MODEL_PATH, 'climatological'), exist_ok=True)
-    climatological_model.to_csv(os.path.join(SAVED_MODEL_PATH, 'climatological', r'climatological_model.csv'))
-
-    predicted_df = tmp_df[["DATE_OF_YEAR"]].join(climatological_model, on="DATE_OF_YEAR")[["TMAX", "TMIN"]]
-
-    mae_scores = list(mean_absolute_error(train_df.values, predicted_df.values, multioutput="raw_values"))
-    rmse_scores = list(root_mean_squared_error(train_df.values, predicted_df.values, multioutput="raw_values"))
-    me_scores = list(mean_error(train_df.values, predicted_df.values))
-
-    final_metrics = {
-        'MAE': {"TMAX": mae_scores[0], "TMIN": mae_scores[1]},
-        'RMSE': {"TMAX": rmse_scores[0], "TMIN": rmse_scores[1]},
-        'ME': {"TMAX": me_scores[0], "TMIN": me_scores[1]},
-    }
-
-    return final_metrics
-
-def train_linear(train_df):
-    linear_train_X, linear_train_y = train_df.drop(columns=["TMAX", "TMIN"]).values, train_df[["TMAX", "TMIN"]].values
-
-    linear_model = LinearRegression()
-    linear_model.fit(linear_train_X, linear_train_y)
-
-    artifact = {
-        'model': linear_model,
-        'features': list(train_df.drop(columns=["TMAX", "TMIN"]).columns),
-        'targets': ["TMAX", "TMIN"],
-    }
-
-    os.makedirs(os.path.join(SAVED_MODEL_PATH, 'linear'), exist_ok=True)
-    joblib.dump(artifact, os.path.join(SAVED_MODEL_PATH, 'linear', r'linear_model.joblib'))
-    
-    linear_normalized_predictions = linear_model.predict(linear_train_X)
-
-    linear_unnormalized_predictions = linear_normalized_predictions*STD_TEMP.values + MEAN_TEMP.values
-    linear_unnormalized_y = linear_train_y*STD_TEMP.values + MEAN_TEMP.values
-
-    mae_scores = list(mean_absolute_error(linear_unnormalized_y, linear_unnormalized_predictions, multioutput="raw_values"))
-    rmse_scores = list(root_mean_squared_error(linear_unnormalized_y, linear_unnormalized_predictions, multioutput="raw_values"))
-    me_scores = list(mean_error(linear_unnormalized_y, linear_unnormalized_predictions))
-
-    final_metrics = {
-        'MAE': {"TMAX": mae_scores[0], "TMIN": mae_scores[1]},
-        'RMSE': {"TMAX": rmse_scores[0], "TMIN": rmse_scores[1]},
-        'ME': {"TMAX": me_scores[0], "TMIN": me_scores[1]},
-    }
-
-    return final_metrics
-    
-def train_xgboost(train_df):
-    xgboost_train_X, xgboost_train_y = train_df.drop(columns=["TMAX", "TMIN"]), train_df[["TMAX", "TMIN"]]
-
-    MODEL_PARAMS = {
-        'colsample_bytree': 1.0,
-        'gamma': 0,
-        'learning_rate': 0.1,
-        'max_depth': 3,
-        'n_estimators': 200,
-        'subsample': 1.0,
-        'random_state': SEED
-    }
-
-    xgboost_model = xgb.XGBRegressor(**MODEL_PARAMS)
-    xgboost_model.fit(xgboost_train_X, xgboost_train_y)
-
-    os.makedirs(os.path.join(SAVED_MODEL_PATH, 'xgboost'), exist_ok=True)
-    xgboost_model.save_model(os.path.join(SAVED_MODEL_PATH, 'xgboost', 'xgbregressor_model.json'))
-
-    xgboost_normalized_predictions = xgboost_model.predict(xgboost_train_X)
-    xgboost_unnormalized_predictions = xgboost_normalized_predictions*STD_TEMP.values + MEAN_TEMP.values
-    xgboost_unnormalized_y = xgboost_train_y*STD_TEMP.values + MEAN_TEMP.values
-
-    mae_scores = list(mean_absolute_error(xgboost_unnormalized_y.values, xgboost_unnormalized_predictions, multioutput="raw_values"))
-    rmse_scores = list(root_mean_squared_error(xgboost_unnormalized_y.values, xgboost_unnormalized_predictions, multioutput="raw_values"))
-    me_scores = list(mean_error(xgboost_unnormalized_y.values, xgboost_unnormalized_predictions))
-
-    final_metrics = {
-        'MAE': {"TMAX": mae_scores[0], "TMIN": mae_scores[1]},
-        'RMSE': {"TMAX": rmse_scores[0], "TMIN": rmse_scores[1]},
-        'ME': {"TMAX": me_scores[0], "TMIN": me_scores[1]},
-    }
-    
-    return final_metrics
-
-def train_lstm(train_dataset):
-    def train_one_epoch(model, loss_fn:nn.Module, device:torch.Device, dataloader:DataLoader, optimizer:torch.optim.Optimizer):
-        model.train()
-
-        running_loss = 0
-        all_predicted_temps = []
-        all_true_temps = []
-        for index, batch in enumerate(dataloader):
-            batch = batch.to(device)
-            
-            optimizer.zero_grad()
-            
-            temp_predictions = model(batch)
-            loss_value = loss_fn(temp_predictions, batch["target"])
-            loss_value.backward()
-
-            optimizer.step()
-            running_loss += loss_value.item()*batch.size(0)
-
-            all_predicted_temps.append(temp_predictions)
-            all_true_temps.append(batch["target"])
-
-        all_predicted_temps = torch.concat(all_predicted_temps, axis=0).detach().numpy()
-        all_true_temps = torch.concat(all_true_temps, axis=0).detach().numpy()
-
-        all_predicted_temps = (all_predicted_temps*STD_TEMP.values) + MEAN_TEMP.values
-        all_true_temps = (all_true_temps*STD_TEMP.values) + MEAN_TEMP.values
-
-        return {
-            "MAE": list(mean_absolute_error(all_true_temps, all_predicted_temps, multioutput="raw_values")),
-            "RMSE": list(root_mean_squared_error(all_true_temps, all_predicted_temps, multioutput="raw_values")),
-            "ME": list(mean_error(all_true_temps, all_predicted_temps)),
-            "running_loss": float(running_loss/len(dataloader.dataset))
-        }
-
-    def evaluate_model(model, loss_fn:nn.Module, device:torch.Device, dataloader:DataLoader):
-        model.eval()
-        total_loss = 0
-        all_predicted_temps = []
-        all_true_temps = []
-
-        with torch.no_grad():
-            for index, batch in enumerate(dataloader):
-                batch = batch.to(device)
-
-                temp_predictions = model(batch)
-                loss_value = loss_fn(temp_predictions, batch["target"])
-
-                total_loss += loss_value.item()*batch.size(0)
-                all_predicted_temps.append(temp_predictions)
-                all_true_temps.append(batch["target"])
-
-        all_predicted_temps = torch.concat(all_predicted_temps, axis=0).detach().numpy()
-        all_true_temps = torch.concat(all_true_temps, axis=0).detach().numpy()
-
-        all_predicted_temps = (all_predicted_temps*STD_TEMP.values) + MEAN_TEMP.values
-        all_true_temps = (all_true_temps*STD_TEMP.values) + MEAN_TEMP.values
-
-        mae_scores = list(mean_absolute_error(all_true_temps, all_predicted_temps, multioutput="raw_values"))
-        rmse_scores = list(root_mean_squared_error(all_true_temps, all_predicted_temps, multioutput="raw_values"))
-        me_scores = list(mean_error(all_true_temps, all_predicted_temps))
-    
-        final_metrics = {
-            'MAE': {"TMAX": mae_scores[0], "TMIN": mae_scores[1]},
-            'RMSE': {"TMAX": rmse_scores[0], "TMIN": rmse_scores[1]},
-            'ME': {"TMAX": me_scores[0], "TMIN": me_scores[1]},
-        }
-
-        return final_metrics
-    
-    BATCH_SIZE = 64
-    EPOCHS = 15
-
-    RNN_HIDDEN=128
-    NN_HIDDEN=32
-    LEARNING_RATE=0.001
-
-    device = torch.device(torch.accelerator.current_accelerator() if torch.accelerator.is_available() else "cpu")
-
-    rnn_model = WeatherRNN(RNN_HIDDEN, NN_HIDDEN).to(device)
-    loss_fn = nn.MSELoss()
-    optimizer = optim.Adam(rnn_model.parameters(), lr=LEARNING_RATE)
-
-    train_dataloader = DataLoader(train_dataset, batch_size=BATCH_SIZE, shuffle=True)
-
-    for epoch_index in range(EPOCHS):
-        train_one_epoch(rnn_model, loss_fn, device, train_dataloader, optimizer)
-
-    os.makedirs(os.path.join(SAVED_MODEL_PATH, 'lstm'), exist_ok=True)
-    torch.save(rnn_model.state_dict(), os.path.join(SAVED_MODEL_PATH, 'lstm', "lstm_model.pt"))
-
-    final_metrics = evaluate_model(rnn_model, loss_fn, device, train_dataloader)
-
-    return final_metrics
-
 
 def main() -> None:
     set_seed(SEED)
 
     os.makedirs(SAVED_MODEL_PATH, exist_ok=True)
+
     raw_ghcnd = pd.read_csv(r'./data/raw/GHCND_1980_to_2026.csv', low_memory=False)
     raw_ghcnd["DATE"] = pd.to_datetime(raw_ghcnd["DATE"])
     raw_ghcnd = raw_ghcnd[raw_ghcnd.DATE.lt('2026-01-01')]
 
-    global MEAN_TEMP, STD_TEMP
     MEAN_TEMP = raw_ghcnd[["TMAX", "TMIN"]].mean()
     STD_TEMP = raw_ghcnd[["TMAX", "TMIN"]].std()
 
     print("Processing Datasets")
+    print(f"- Start Date: {min(raw_ghcnd['DATE'])}")
+    print(f"- End Date: {max(raw_ghcnd['DATE'])}")
 
     persistence_train_set = persistence_ghcnd_dataset(raw_ghcnd)
     print("- Completed Persistence")
@@ -517,13 +44,13 @@ def main() -> None:
     climatological_train_set = climatological_ghcnd_dataset(raw_ghcnd)
     print("- Completed Climatology")
     
-    linear_train_set = linear_ghcnd_dataset(raw_ghcnd)
+    linear_train_set = linear_ghcnd_dataset(raw_ghcnd, MEAN_TEMP=MEAN_TEMP, STD_TEMP=STD_TEMP)
     print("- Completed Linear")
     
-    xgboost_train_set = xgboost_ghcnd_dataset(raw_ghcnd)
+    xgboost_train_set = xgboost_ghcnd_dataset(raw_ghcnd, MEAN_TEMP=MEAN_TEMP, STD_TEMP=STD_TEMP)
     print("- Completed XGBoost")
 
-    lstm_train_set = RNN_GHCND_Dataset(raw_ghcnd)
+    lstm_train_set = RNN_GHCND_Dataset(raw_ghcnd, MEAN_TEMP=MEAN_TEMP, STD_TEMP=STD_TEMP)
     print("- Completed LSTM\n")
 
     print("Training Models")
@@ -531,16 +58,16 @@ def main() -> None:
     persistence_metrics = train_persistence(persistence_train_set)
     print("- Completed Persistence (Nothing to Save)")
 
-    climatological_metrics = train_climatological(climatological_train_set)
+    climatological_metrics = train_climatological(climatological_train_set, SAVED_MODEL_PATH=SAVED_MODEL_PATH)
     print("- Completed Climatology")
 
-    linear_metrics = train_linear(linear_train_set)
+    linear_metrics = train_linear(linear_train_set, SAVED_MODEL_PATH=SAVED_MODEL_PATH, MEAN_TEMP=MEAN_TEMP, STD_TEMP=STD_TEMP)
     print("- Completed Linear")
 
-    xgboost_metrics = train_xgboost(xgboost_train_set)
+    xgboost_metrics = train_xgboost(xgboost_train_set, SAVED_MODEL_PATH=SAVED_MODEL_PATH, MEAN_TEMP=MEAN_TEMP, STD_TEMP=STD_TEMP, SEED=SEED)
     print("- Completed XGBoost")
 
-    lstm_metrics = train_lstm(lstm_train_set)
+    lstm_metrics = train_lstm(lstm_train_set, SAVED_MODEL_PATH=SAVED_MODEL_PATH, MEAN_TEMP=MEAN_TEMP, STD_TEMP=STD_TEMP)
     print("- Completed LSTM\n")
 
     print("Results:")
@@ -567,3 +94,242 @@ def main() -> None:
         }
 
         json.dump(metadata_json, fp)
+
+def calculate_mae(model_predictions: list[ModelPredictions], actual_temps:list[ActualWeather]):
+    tmax_absolute_errors = []
+    tmin_absolute_errors = []
+    
+    for predicted_temp, actual_temp in zip(model_predictions, actual_temps):
+        tmax_absolute_errors.append(abs(predicted_temp.pred_tmax - actual_temp.tmax))
+        tmin_absolute_errors.append(abs(predicted_temp.pred_tmin - actual_temp.tmin))
+    
+    assert len(tmax_absolute_errors) > 0 and len(tmin_absolute_errors) > 0 and len(model_predictions) == len(actual_temps)
+    
+    return {
+        "TMAX": sum(tmax_absolute_errors)/len(tmax_absolute_errors),
+        "TMIN": sum(tmin_absolute_errors)/len(tmin_absolute_errors)
+    }
+
+def calculate_rmse(model_predictions: list[ModelPredictions], actual_temps:list[ActualWeather]):
+    tmax_squared_errors = []
+    tmin_squared_errors = []
+    for predicted_temp, actual_temp in zip(model_predictions, actual_temps):
+        tmax_squared_errors.append((predicted_temp.pred_tmax - actual_temp.tmax)**2)
+        tmin_squared_errors.append((predicted_temp.pred_tmin - actual_temp.tmin)**2)
+    
+    assert len(tmax_squared_errors) > 0 and len(tmin_squared_errors) > 0 and len(model_predictions) == len(actual_temps)
+    
+    return {
+        "TMAX": math.sqrt(sum(tmax_squared_errors)/len(tmax_squared_errors)),
+        "TMIN": math.sqrt(sum(tmin_squared_errors)/len(tmin_squared_errors))
+    }
+
+def calculate_me(model_predictions: list[ModelPredictions], actual_temps:list[ActualWeather]):
+    tmax_errors = []
+    tmin_errors = []
+    for predicted_temp, actual_temp in zip(model_predictions, actual_temps):
+        tmax_errors.append((predicted_temp.pred_tmax - actual_temp.tmax))
+        tmin_errors.append((predicted_temp.pred_tmin - actual_temp.tmin))
+    
+    assert len(tmax_errors) > 0 and len(tmin_errors) > 0 and len(model_predictions) == len(actual_temps)
+    
+    return {
+        "TMAX": (sum(tmax_errors)/len(tmax_errors)),
+        "TMIN": (sum(tmin_errors)/len(tmin_errors))
+    }
+
+def evaluate_models():
+    with open(r'./artifacts/metadata.json', 'r') as fp:
+        data = json.load(fp)
+        MEAN_TEMP = data['MEAN_TEMP']
+        STD_TEMP = data['STD_TEMP']
+    
+    with SessionLocal() as session:
+        stmt = select(NOAAInputs, ActualWeather).join(ActualWeather, NOAAInputs.date_est == ActualWeather.date_est)
+        db_output = session.execute(stmt).all()
+
+    noaa_inputs = []
+    actual_temps = []
+    for noaa_inputs_row, actual_temps_row in db_output:
+        noaa_inputs.append(noaa_inputs_row)
+        actual_temps.append(actual_temps_row)
+
+    print("Dataset Specs")
+    print(f"- # of NOAA Inputs: {len(noaa_inputs)}")
+    print(f"- # of Recorded Temps: {len(actual_temps)}")
+
+    print("\nPersistence Baseline Predictions:")
+    start_time = datetime.now()
+
+    persistence_model = PersistenceModel()
+    persistence_output = persistence_model.forecast(noaa_inputs)
+    persistence_metrics = {}
+    persistence_metrics["MAE"] = calculate_mae(persistence_output, actual_temps)
+    persistence_metrics["RMSE"] = calculate_rmse(persistence_output, actual_temps)
+    persistence_metrics["ME"] = calculate_me(persistence_output, actual_temps)
+
+    end_time = datetime.now()
+
+    print(f"Time Length: {(end_time - start_time).total_seconds()}s")
+    print(f"MAE:")
+    print(f"- TMAX: {persistence_metrics["MAE"]["TMAX"]}")
+    print(f"- TMIN: {persistence_metrics["MAE"]["TMIN"]}")
+
+    print(f"RMSE:")
+    print(f"- TMAX: {persistence_metrics["RMSE"]["TMAX"]}")
+    print(f"- TMIN: {persistence_metrics["RMSE"]["TMIN"]}")
+
+    print(f"ME:")
+    print(f"- TMAX: {persistence_metrics["ME"]["TMAX"]}")
+    print(f"- TMIN: {persistence_metrics["ME"]["TMIN"]}")
+
+    print("\nClimatological Baseline Predictions:")
+    start_time = datetime.now()
+
+    climatological_url = os.path.join(SAVED_MODEL_PATH, r'climatological/climatological_model.csv')
+    climatological_model = ClimatologicalModel(climatological_url)
+    climatological_output = climatological_model.forecast(noaa_inputs)
+    climatological_metrics = {}
+    climatological_metrics["MAE"] = calculate_mae(climatological_output, actual_temps)
+    climatological_metrics["RMSE"] = calculate_rmse(climatological_output, actual_temps)
+    climatological_metrics["ME"] = calculate_me(climatological_output, actual_temps)
+
+    end_time = datetime.now()
+    print(f"Time Length: {(end_time - start_time).total_seconds()}s")
+
+    print(f"MAE:")
+    print(f"- TMAX: {climatological_metrics["MAE"]["TMAX"]}")
+    print(f"- TMIN: {climatological_metrics["MAE"]["TMIN"]}")
+
+    print(f"RMSE:")
+    print(f"- TMAX: {climatological_metrics["RMSE"]["TMAX"]}")
+    print(f"- TMIN: {climatological_metrics["RMSE"]["TMIN"]}")
+
+    print(f"ME:")
+    print(f"- TMAX: {climatological_metrics["ME"]["TMAX"]}")
+    print(f"- TMIN: {climatological_metrics["ME"]["TMIN"]}")
+
+    print("\nLinear Model Predictions:")
+    start_time = datetime.now()
+
+    linear_url = os.path.join(SAVED_MODEL_PATH, r'linear/linear_model.joblib')
+    linear_model = LinearModel(linear_url, MEAN_TEMP=MEAN_TEMP, STD_TEMP=STD_TEMP)
+    linear_output = linear_model.forecast(noaa_inputs)
+    linear_metrics = {}
+    linear_metrics["MAE"] = calculate_mae(linear_output, actual_temps)
+    linear_metrics["RMSE"] = calculate_rmse(linear_output, actual_temps)
+    linear_metrics["ME"] = calculate_me(linear_output, actual_temps)
+
+    end_time = datetime.now()
+    print(f"Time Length: {(end_time - start_time).total_seconds()}s")
+    print(f"MAE:")
+    print(f"- TMAX: {linear_metrics["MAE"]["TMAX"]}")
+    print(f"- TMIN: {linear_metrics["MAE"]["TMIN"]}")
+
+    print(f"RMSE:")
+    print(f"- TMAX: {linear_metrics["RMSE"]["TMAX"]}")
+    print(f"- TMIN: {linear_metrics["RMSE"]["TMIN"]}")
+
+    print(f"ME:")
+    print(f"- TMAX: {linear_metrics["ME"]["TMAX"]}")
+    print(f"- TMIN: {linear_metrics["ME"]["TMIN"]}")
+
+    print("\nXGBoost Model Predictions:")
+    start_time = datetime.now()
+
+    xgboost_url = os.path.join(SAVED_MODEL_PATH, r'xgboost/xgbregressor_model.json')
+    xgboost_model = XGBoostModel(xgboost_url, MEAN_TEMP=MEAN_TEMP, STD_TEMP=STD_TEMP)
+    xgboost_output = xgboost_model.forecast(noaa_inputs)
+    
+    xgboost_metrics = {}
+    xgboost_metrics["MAE"] = calculate_mae(xgboost_output, actual_temps)
+    xgboost_metrics["RMSE"] = calculate_rmse(xgboost_output, actual_temps)
+    xgboost_metrics["ME"] = calculate_me(xgboost_output, actual_temps)
+
+    end_time = datetime.now()
+    print(f"Time Length: {(end_time - start_time).total_seconds()}s")
+    print(f"MAE:")
+    print(f"- TMAX: {xgboost_metrics["MAE"]["TMAX"]}")
+    print(f"- TMIN: {xgboost_metrics["MAE"]["TMIN"]}")
+
+    print(f"RMSE:")
+    print(f"- TMAX: {xgboost_metrics["RMSE"]["TMAX"]}")
+    print(f"- TMIN: {xgboost_metrics["RMSE"]["TMIN"]}")
+
+    print(f"ME:")
+    print(f"- TMAX: {xgboost_metrics["ME"]["TMAX"]}")
+    print(f"- TMIN: {xgboost_metrics["ME"]["TMIN"]}")
+    
+
+    print("\nLSTM Model Predictions:")
+    start_time = datetime.now()
+
+    lstm_url = os.path.join(SAVED_MODEL_PATH, r'lstm/lstm_model.pt')
+    lstm_model = LSTMModel(lstm_url, MEAN_TEMP=MEAN_TEMP, STD_TEMP=STD_TEMP)
+    lstm_output = lstm_model.forecast(noaa_inputs)
+    lstm_metrics = {}
+    lstm_metrics["MAE"] = calculate_mae(lstm_output, actual_temps)
+    lstm_metrics["RMSE"] = calculate_rmse(lstm_output, actual_temps)
+    lstm_metrics["ME"] = calculate_me(lstm_output, actual_temps)
+
+    end_time = datetime.now()
+    print(f"Time Length: {(end_time - start_time).total_seconds()}s")
+    print(f"MAE:")
+    print(f"- TMAX: {lstm_metrics["MAE"]["TMAX"]}")
+    print(f"- TMIN: {lstm_metrics["MAE"]["TMIN"]}")
+
+    print(f"RMSE:")
+    print(f"- TMAX: {lstm_metrics["RMSE"]["TMAX"]}")
+    print(f"- TMIN: {lstm_metrics["RMSE"]["TMIN"]}")
+
+    print(f"ME:")
+    print(f"- TMAX: {lstm_metrics["ME"]["TMAX"]}")
+    print(f"- TMIN: {lstm_metrics["ME"]["TMIN"]}")
+
+def add_in_missing_predictions():
+    with open(r'./artifacts/metadata.json', 'r') as fp:
+        data = json.load(fp)
+        MEAN_TEMP = data['MEAN_TEMP']
+        STD_TEMP = data['STD_TEMP']
+    
+    with SessionLocal() as session:
+        all_worked_inputs = select(ModelPredictions.input_id).scalar_subquery()
+        stmt = select(NOAAInputs).where(NOAAInputs.input_id.not_in(all_worked_inputs))
+
+        all_missing_inputs = session.scalars(stmt).all()
+
+    if (len(all_missing_inputs) <= 0):
+        print("No Predictions Are Missing")
+        sys.exit(0)
+
+    print("All Missing Prediction Rows")
+    for noaa_row in all_missing_inputs:
+        print(f"- Input Id: {noaa_row.input_id}; Date: {noaa_row.date_est}")
+
+    # Run Model Inference
+    persistence_model = PersistenceModel()
+    persistence_output = persistence_model.forecast(all_missing_inputs)
+
+    climatological_url = os.path.join(SAVED_MODEL_PATH, r'climatological/climatological_model.csv')
+    climatological_model = ClimatologicalModel(climatological_url)
+    climatological_output = climatological_model.forecast(all_missing_inputs)
+    
+    linear_url = os.path.join(SAVED_MODEL_PATH, r'linear/linear_model.joblib')
+    linear_model = LinearModel(linear_url, MEAN_TEMP=MEAN_TEMP, STD_TEMP=STD_TEMP)
+    linear_output = linear_model.forecast(all_missing_inputs)
+    
+    xgboost_url = os.path.join(SAVED_MODEL_PATH, r'xgboost/xgbregressor_model.json')
+    xgboost_model = XGBoostModel(xgboost_url, MEAN_TEMP=MEAN_TEMP, STD_TEMP=STD_TEMP)
+    xgboost_output = xgboost_model.forecast(all_missing_inputs)
+
+    lstm_url = os.path.join(SAVED_MODEL_PATH, r'lstm/lstm_model.pt')
+    lstm_model = LSTMModel(lstm_url, MEAN_TEMP=MEAN_TEMP, STD_TEMP=STD_TEMP)
+    lstm_output = lstm_model.forecast(all_missing_inputs)
+
+    all_outputs = persistence_output + climatological_output + linear_output + xgboost_output + lstm_output
+
+    # Insert Information
+    with SessionLocal() as session:
+        session.add_all(all_outputs)
+        session.flush()
+        session.commit()
